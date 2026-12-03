@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Compass, Layers, Sparkles } from 'lucide-react';
+import { motion } from 'motion/react';
+import { ArrowRight, BookOpen, Calculator, CheckCircle2, Compass, Headphones, Layers, Sparkles } from 'lucide-react';
 import type { Author, Book, Category, Collection, SiteSettings } from '../types';
 import { apiFetch } from '../utils/api';
 import { applySeo } from '../utils/seo';
@@ -173,10 +174,11 @@ export const HomePage: React.FC = () => {
                   <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Link
-                  to="/categories"
-                  className="min-h-[44px] px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl border border-[#CFC8BA] bg-white text-[#1A1917] hover:border-[#1A1917] transition-colors text-xs sm:text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap"
+                  to="/studio"
+                  className="min-h-[44px] px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl border border-[#CFC8BA] bg-white text-[#1A1917] hover:border-[#1F4E46] hover:text-[#1F4E46] transition-colors text-xs sm:text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap"
                 >
-                  <span>Browse Shelves</span>
+                  <Sparkles className="w-4 h-4 text-[#B48A3E]" />
+                  <span>Open Reading Studio</span>
                 </Link>
               </div>
               <div className="mt-7 pt-5 border-t border-[#E2DDD3]/80 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#6A655D]">
@@ -221,7 +223,7 @@ export const HomePage: React.FC = () => {
               </Link>
             </div>
 
-            {/* Interactive Shelf Tabs */}
+            {/* Interactive Shelf Tabs with Motion Indicator */}
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-6">
               {SHELF_TRACKS.map((track) => {
                 const isActive = activeShelfSlug === track.slug;
@@ -230,13 +232,20 @@ export const HomePage: React.FC = () => {
                     key={track.slug}
                     type="button"
                     onClick={() => setActiveShelfSlug(track.slug)}
-                    className={`min-h-[38px] px-4 py-2 rounded-lg text-xs font-semibold border transition-all whitespace-nowrap shrink-0 ${
+                    className={`relative min-h-[38px] px-4 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
                       isActive
-                        ? 'bg-[#1F4E46] border-[#1F4E46] text-white shadow-xs'
+                        ? 'border-[#1F4E46] text-white'
                         : 'bg-[#F8F6F1] border-[#E2DDD3] text-[#4A463F] hover:border-[#1A1917] hover:text-[#1A1917]'
                     }`}
                   >
-                    {track.label}
+                    {isActive && (
+                      <motion.span
+                        layoutId="home-shelf-tab-bg"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 rounded-[7px] bg-[#1F4E46] -z-0"
+                      />
+                    )}
+                    <span className="relative z-10">{track.label}</span>
                   </button>
                 );
               })}
@@ -258,6 +267,72 @@ export const HomePage: React.FC = () => {
           </div>
         </section>
       )}
+
+      {/* 1C. Interactive Reading Studio Invitation */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12">
+        <div className="rounded-2xl border border-[#DDD6C8] editorial-dark-stage text-white p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center shadow-lg">
+          <div className="lg:col-span-6 space-y-4">
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-[#D7C39A]">
+              New Interactive Experience
+            </p>
+            <h2 className="font-serif text-3xl sm:text-4xl font-semibold leading-tight">
+              Step Inside the Interactive Reading Studio
+            </h2>
+            <p className="text-sm sm:text-base text-[#D6D3CB] leading-relaxed">
+              Spin 3D hardcover editions under custom lighting, flip open two-page spreads with voice narration, pull book spines from the wooden rack, calculate your 10th SSC / NCERT / NEET study pace, and mix ambient monsoon focus audio.
+            </p>
+            <div className="pt-2">
+              <Link
+                to="/studio"
+                className="min-h-[44px] px-6 py-3 rounded-xl bg-[#B48A3E] text-[#111916] hover:bg-[#C69C4E] transition-colors text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap"
+              >
+                <span>Launch Reading Studio</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {[
+              {
+                icon: BookOpen,
+                title: '3D Workbench & Spreads',
+                desc: 'Rotate covers 360°, adjust paper tint, listen aloud, and save study notes.',
+              },
+              {
+                icon: Layers,
+                title: 'Interactive Spine Shelf',
+                desc: 'Sort, shuffle, and pull physical spines forward to inspect any volume.',
+              },
+              {
+                icon: Calculator,
+                title: 'Study Pace & Bundle Lab',
+                desc: 'Dial in exam days & daily minutes to auto-assemble COD book sets.',
+              },
+              {
+                icon: Headphones,
+                title: 'Focus Timer & Audio',
+                desc: 'Built-in 25m timer with live rain, hearth, and focus chord sliders.',
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.title}
+                  to="/studio"
+                  className="group p-4 rounded-xl bg-white/10 border border-white/15 hover:bg-white/15 transition-colors space-y-1.5"
+                >
+                  <Icon className="w-4 h-4 text-[#E5C687]" />
+                  <h3 className="font-serif text-base font-semibold text-white group-hover:text-[#F4E6C3] transition-colors">
+                    {item.title}
+                  </h3>
+                  <p className="text-xs text-[#C7D3CE] leading-relaxed">{item.desc}</p>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </section>
 
       {/* 2. Featured Books */}
       {settings.showFeaturedSection && data.featuredBooks.length > 0 && (

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Banknote, Bookmark, Check, Sparkles } from 'lucide-react';
+import { ArrowRight, Banknote, Bookmark, Check, ShoppingBag, Sparkles } from 'lucide-react';
 import type { Book } from '../types';
 import { useAuth } from '../context/AuthContext';
+import { useBag } from '../context/BagContext';
 import { ProtectedImage } from './ProtectedImage';
 import { BookQuickViewModal } from './BookQuickViewModal';
 import { CodOrderModal } from './CodOrderModal';
@@ -24,6 +25,7 @@ export const BookCard: React.FC<BookCardProps> = ({
 }) => {
   const navigate = useNavigate();
   const { isSaved, toggleSaveBook } = useAuth();
+  const { addToBag, isInBag, openDrawer } = useBag();
   const [localActive, setLocalActive] = useState(false);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, mx: 50, my: 35, activeGlow: false });
   const [saving, setSaving] = useState(false);
@@ -160,6 +162,14 @@ export const BookCard: React.FC<BookCardProps> = ({
                 >
                   {saved ? <Check className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}
                   <span>{saved ? 'Saved' : 'Save'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => (isInBag(book.id) ? openDrawer() : addToBag(book))}
+                  className="min-h-[40px] px-3 py-1.5 text-xs font-medium rounded-lg border border-[#E2DDD3] bg-white text-[#1A1917] hover:border-[#1F4E46] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5 text-[#1F4E46]" />
+                  <span>{isInBag(book.id) ? 'In Bag' : 'Add to Bag'}</span>
                 </button>
                 <button
                   type="button"
@@ -341,13 +351,23 @@ export const BookCard: React.FC<BookCardProps> = ({
             >
               {book.authorName}
             </Link>
-            <button
-              type="button"
-              onClick={() => setBuyModalOpen(true)}
-              className="text-[11px] font-semibold text-[#1F4E46] hover:underline shrink-0 cursor-pointer"
-            >
-              Buy COD
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => (isInBag(book.id) ? openDrawer() : addToBag(book))}
+                className="text-[11px] font-medium text-[#4A463F] hover:text-[#1F4E46] hover:underline cursor-pointer"
+              >
+                {isInBag(book.id) ? 'In Bag' : '+ Bag'}
+              </button>
+              <span aria-hidden="true" className="text-[#CFC8BA] text-[10px]">·</span>
+              <button
+                type="button"
+                onClick={() => setBuyModalOpen(true)}
+                className="text-[11px] font-semibold text-[#1F4E46] hover:underline cursor-pointer"
+              >
+                Buy COD
+              </button>
+            </div>
           </div>
           {reason && (
             <p className="mt-1.5 text-xs text-[#1F4E46] font-medium line-clamp-2">{reason}</p>

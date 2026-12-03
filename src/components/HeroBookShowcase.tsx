@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronLeft, ChevronRight, Eye, ShoppingBag } from 'lucide-react';
+import { ArrowRight, Banknote, ChevronLeft, ChevronRight, Eye, Pause, Play, ShoppingBag } from 'lucide-react';
 import type { Book } from '../types';
+import { useBag } from '../context/BagContext';
 import { ProtectedImage } from './ProtectedImage';
 import { BookQuickViewModal } from './BookQuickViewModal';
 import { CodOrderModal } from './CodOrderModal';
@@ -12,8 +13,10 @@ interface HeroBookShowcaseProps {
 }
 
 export const HeroBookShowcase: React.FC<HeroBookShowcaseProps> = ({ books, backdropUrl }) => {
+  const { addToBag, isInBag, openDrawer } = useBag();
   const shelfBooks = books.slice(0, 5);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [autoCycle, setAutoCycle] = useState(true);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, mx: 50, my: 35 });
   const [isPointerInside, setIsPointerInside] = useState(false);
   const [quickViewBook, setQuickViewBook] = useState<Book | null>(null);
@@ -25,6 +28,15 @@ export const HeroBookShowcase: React.FC<HeroBookShowcaseProps> = ({ books, backd
       setActiveIndex(0);
     }
   }, [activeIndex, shelfBooks.length]);
+
+  useEffect(() => {
+    if (!autoCycle || isPointerInside || shelfBooks.length <= 1) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const id = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % shelfBooks.length);
+    }, 6500);
+    return () => window.clearInterval(id);
+  }, [autoCycle, isPointerInside, shelfBooks.length]);
 
   const activeBook = shelfBooks[activeIndex];
 
@@ -99,6 +111,14 @@ export const HeroBookShowcase: React.FC<HeroBookShowcaseProps> = ({ books, backd
             Spotlight Shelf · Volume {String(activeIndex + 1).padStart(2, '0')} / {String(shelfBooks.length).padStart(2, '0')}
           </p>
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setAutoCycle((prev) => !prev)}
+              aria-label={autoCycle ? 'Pause spotlight rotation' : 'Resume spotlight rotation'}
+              className="w-8 h-8 rounded-lg border border-white/15 bg-white/5 text-[#F8F6F1] hover:bg-white/15 transition-colors inline-flex items-center justify-center"
+            >
+              {autoCycle ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            </button>
             <button
               type="button"
               onClick={handlePrev}
@@ -182,10 +202,10 @@ export const HeroBookShowcase: React.FC<HeroBookShowcaseProps> = ({ books, backd
                 <span className="text-xs text-[#A9B5B0]">Cash on Delivery Available</span>
               </div>
 
-              <div className="mt-5 flex flex-wrap items-center gap-2">
+              <div className="mt-5 flex flex-wrap items-center gap-1.5">
                 <Link
                   to={`/books/${activeBook.slug}`}
-                  className="min-h-[40px] px-4 py-2 rounded-lg bg-[#F8F6F1] text-[#142621] hover:bg-white transition-colors text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                  className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F8F6F1] text-[#142621] hover:bg-white transition-colors text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap"
                 >
                   <span>Explore Book</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -193,17 +213,25 @@ export const HeroBookShowcase: React.FC<HeroBookShowcaseProps> = ({ books, backd
                 <button
                   type="button"
                   onClick={() => setQuickViewBook(activeBook)}
-                  className="min-h-[40px] px-3 py-2 rounded-lg border border-white/20 bg-white/10 text-white hover:bg-white/20 transition-colors text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
+                  className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-white/20 bg-white/10 text-white hover:bg-white/20 transition-colors text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap"
                 >
                   <Eye className="w-3.5 h-3.5" />
                   <span>Quick Look</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setOrderBook(activeBook)}
-                  className="min-h-[40px] px-3.5 py-2 rounded-lg bg-[#B48A3E] text-[#111916] hover:bg-[#C69C4E] transition-colors text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                  onClick={() => (isInBag(activeBook.id) ? openDrawer() : addToBag(activeBook))}
+                  className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-white/20 bg-white/10 text-white hover:bg-white/20 transition-colors text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap"
                 >
                   <ShoppingBag className="w-3.5 h-3.5" />
+                  <span>{isInBag(activeBook.id) ? 'View Bag' : 'Add Bag'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrderBook(activeBook)}
+                  className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#B48A3E] text-[#111916] hover:bg-[#C69C4E] transition-colors text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                  <Banknote className="w-3.5 h-3.5" />
                   <span>Buy COD</span>
                 </button>
               </div>

@@ -9,17 +9,21 @@ import {
   Home,
   Search,
   ShieldCheck,
+  ShoppingBag,
+  Sparkles,
   User,
   X,
 } from 'lucide-react';
 import type { Author, Book, Category } from '../types';
 import { useAuth } from '../context/AuthContext';
+import { useBag } from '../context/BagContext';
 import { apiFetch, trackAnalyticsEvent } from '../utils/api';
 import { instantSearchCatalog } from '../utils/discovery';
 import { ProtectedImage } from './ProtectedImage';
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, savedEntries } = useAuth();
+  const { totalCount, subtotalInr, openDrawer } = useBag();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -151,8 +155,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             <NavLink to="/categories" className={navLinkClass}>
               Categories
             </NavLink>
-            <NavLink to="/authors" className={navLinkClass}>
-              Authors
+            <NavLink to="/studio" className={navLinkClass}>
+              Studio
             </NavLink>
             <NavLink to="/collections" className={navLinkClass}>
               Collections
@@ -388,6 +392,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <ul className="space-y-2 text-sm text-[#4A463F]">
                 <li><Link to="/discover" className="hover:text-[#1A1917]">Discover Books</Link></li>
                 <li><Link to="/categories" className="hover:text-[#1A1917]">Categories</Link></li>
+                <li><Link to="/studio" className="hover:text-[#1A1917]">Interactive Studio</Link></li>
                 <li><Link to="/authors" className="hover:text-[#1A1917]">Authors</Link></li>
                 <li><Link to="/collections" className="hover:text-[#1A1917]">Curated Collections</Link></li>
                 <li><Link to="/recommendations" className="hover:text-[#1A1917]">Recommendations</Link></li>
@@ -441,6 +446,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           <Grid2x2 className="w-5 h-5 mb-0.5" />
           <span>Categories</span>
         </NavLink>
+        <NavLink to="/studio" className={mobileTabClass}>
+          <Sparkles className="w-5 h-5 mb-0.5" />
+          <span>Studio</span>
+        </NavLink>
         <NavLink to="/library" className={mobileTabClass}>
           <div className="relative">
             <Bookmark className="w-5 h-5 mb-0.5" />
@@ -452,11 +461,21 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           </div>
           <span>Library</span>
         </NavLink>
-        <NavLink to="/account" className={mobileTabClass}>
-          <User className="w-5 h-5 mb-0.5" />
-          <span>Account</span>
-        </NavLink>
       </nav>
+
+      {/* Floating Reading Bag Quick Drawer Trigger (shown on catalog pages when items added) */}
+      {totalCount > 0 && location.pathname !== '/studio' && (
+        <button
+          type="button"
+          onClick={openDrawer}
+          aria-label={`Open Reading Bag with ${totalCount} items totaling ₹${subtotalInr}`}
+          className="fixed bottom-16 md:bottom-6 right-4 sm:right-6 z-40 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1F4E46] text-white shadow-xl border border-[#2C6B60] hover:bg-[#173B35] transition-transform hover:-translate-y-0.5 inline-flex items-center gap-2.5 text-xs font-semibold"
+        >
+          <ShoppingBag className="w-4 h-4 text-[#E5C687]" />
+          <span>Bag ({totalCount})</span>
+          <span className="font-mono text-[#F4E6C3] tabular-nums">₹{subtotalInr}</span>
+        </button>
+      )}
     </div>
   );
 };

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Banknote, Bookmark, Check, Sparkles, X } from 'lucide-react';
+import { ArrowRight, Banknote, Bookmark, Check, ShoppingBag, Sparkles, X } from 'lucide-react';
 import type { Book } from '../types';
 import { useAuth } from '../context/AuthContext';
+import { useBag } from '../context/BagContext';
 import { ProtectedImage } from './ProtectedImage';
 
 interface BookQuickViewModalProps {
@@ -19,6 +20,7 @@ export const BookQuickViewModal: React.FC<BookQuickViewModalProps> = ({
   onBuyCod,
 }) => {
   const { isSaved, toggleSaveBook } = useAuth();
+  const { addToBag, isInBag, openDrawer } = useBag();
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, mx: 50, my: 35 });
 
   useEffect(() => {
@@ -140,6 +142,22 @@ export const BookQuickViewModal: React.FC<BookQuickViewModalProps> = ({
               >
                 <Banknote className="w-4 h-4" />
                 <span>Buy Now (COD · ₹{book.priceInr || 399})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (isInBag(book.id)) {
+                    onClose();
+                    openDrawer();
+                  } else {
+                    addToBag(book);
+                  }
+                }}
+                className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[#CFC8BA] bg-white text-[#1A1917] hover:border-[#1F4E46] text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <ShoppingBag className="w-3.5 h-3.5 text-[#1F4E46]" />
+                <span>{isInBag(book.id) ? 'In Bag' : 'Add to Bag'}</span>
               </button>
 
               <Link
