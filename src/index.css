@@ -1,0 +1,233 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-sans: "Outfit", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #F8F6F1;
+    color: #1A1917;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+    letter-spacing: -0.015em;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Archival paper micro-texture */
+.editorial-paper-texture {
+  background-image:
+    radial-gradient(rgba(26, 25, 23, 0.032) 0.75px, transparent 0.75px),
+    radial-gradient(rgba(31, 78, 70, 0.025) 0.75px, transparent 0.75px);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
+}
+
+.editorial-dark-stage {
+  background:
+    radial-gradient(ellipse 80% 65% at 75% 15%, rgba(180, 138, 62, 0.14) 0%, transparent 60%),
+    radial-gradient(ellipse 70% 70% at 15% 85%, rgba(31, 78, 70, 0.45) 0%, transparent 65%),
+    linear-gradient(155deg, #10201C 0%, #162E28 52%, #0E1B18 100%);
+}
+
+/* Subtle interactive 3D book perspective */
+.book-perspective {
+  perspective: 1400px;
+}
+
+.book-cover-3d {
+  transform-style: preserve-3d;
+  transition: transform 360ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 360ms cubic-bezier(0.16, 1, 0.3, 1), filter 320ms ease;
+  will-change: transform;
+}
+
+/* Dynamic cursor / fingertip spotlight glaze */
+.book-spotlight {
+  background: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 35%),
+    rgba(255, 250, 236, 0.4) 0%,
+    rgba(255, 245, 212, 0.16) 40%,
+    rgba(255, 255, 255, 0) 74%
+  );
+  transition: opacity 240ms ease;
+}
+
+/* Physical hardcover spine + layered page-edge depth */
+.book-spine-sheen {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.28) 0%,
+    rgba(255, 255, 255, 0.24) 4.5%,
+    rgba(0, 0, 0, 0.1) 8%,
+    rgba(255, 255, 255, 0) 16%,
+    rgba(255, 255, 255, 0.06) 95%,
+    rgba(0, 0, 0, 0.16) 100%
+  );
+}
+
+.book-page-edge {
+  box-shadow:
+    3px 4px 0 -1px #EFECE4,
+    5px 6px 0 -1px rgba(26, 25, 23, 0.12),
+    7px 9px 18px -4px rgba(26, 25, 23, 0.14);
+}
+
+.book-page-edge-deep {
+  box-shadow:
+    4px 4px 0 -1px #F3EFE6,
+    7px 7px 0 -1px #E2DDD2,
+    10px 10px 0 -1px rgba(26, 25, 23, 0.14),
+    0 24px 48px -14px rgba(17, 29, 25, 0.28);
+}
+
+/* Interactive 3D Rotating Hardcover Specimen Stage */
+.book-stage-3d {
+  perspective: 1800px;
+}
+
+.book-flip-inner {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 680ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.book-face-front,
+.book-face-back {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.book-face-front {
+  transform: translateZ(18px);
+}
+
+.book-face-back {
+  transform: rotateY(180deg) translateZ(18px);
+}
+
+.book-spine-3d {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 36px;
+  transform-origin: left center;
+  transform: translateZ(18px) rotateY(-90deg);
+  backface-visibility: hidden;
+}
+
+.book-edge-right-3d {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  right: 0;
+  width: 34px;
+  transform-origin: right center;
+  transform: translateZ(18px) rotateY(90deg);
+  background: repeating-linear-gradient(
+    90deg,
+    #FAF7F0 0px,
+    #FAF7F0 2px,
+    #E6E0D3 2px,
+    #E6E0D3 3px
+  );
+  box-shadow: inset 0 0 12px rgba(26, 25, 23, 0.14);
+}
+
+/* Smooth horizontal shelf scroll helper */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Pop-up modal entrance effect */
+@keyframes modalPopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes backdropFadeIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes shelfBookEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) rotateY(-12deg) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotateY(0deg) scale(1);
+  }
+}
+
+@keyframes shelfPanelEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.shelf-book-enter {
+  animation: shelfBookEnter 340ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.shelf-panel-enter {
+  animation: shelfPanelEnter 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.modal-pop-in {
+  animation: modalPopIn 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.modal-backdrop-in {
+  animation: backdropFadeIn 220ms ease forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .book-cover-3d,
+  .book-flip-inner,
+  .book-spotlight,
+  .shelf-book-enter,
+  .shelf-panel-enter,
+  .modal-pop-in,
+  .modal-backdrop-in,
+  .motion-reduce-none {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

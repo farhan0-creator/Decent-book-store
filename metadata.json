@@ -1,0 +1,6 @@
+{
+  "name": "Decent Book Store",
+  "description": "Discover books worth knowing, explore ideas worth remembering — a curated editorial book discovery platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
