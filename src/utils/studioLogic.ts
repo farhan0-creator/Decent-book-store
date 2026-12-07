@@ -190,6 +190,39 @@ export function buildBookSpreadPages(book: Book): BookSpreadPage[] {
   ];
 }
 
+export interface BookSpineSpec {
+  heightPx: number;
+  widthPx: number;
+  leanDeg: number;
+  bandPattern: 'classic' | 'triple' | 'modern';
+  textureKind: 'buckram' | 'leather' | 'matte';
+  headbandColor: string;
+  paperEdgeColor: string;
+}
+
+export function getBookSpineSpec(book: Book, index: number): BookSpineSpec {
+  const heights = [236, 256, 224, 248, 264, 230, 242, 254];
+  const widths = [46, 56, 48, 60, 50, 54, 44, 58];
+  const patterns: Array<'classic' | 'triple' | 'modern'> = ['classic', 'triple', 'modern'];
+  const textures: Array<'buckram' | 'leather' | 'matte'> = ['buckram', 'leather', 'matte'];
+
+  const slug = book.categorySlug.toLowerCase();
+  const extraThick = slug === 'neet-books' ? 8 : slug === 'ncert-books' ? 4 : slug === 'indian-magazines' ? -6 : 0;
+
+  // Subtle realistic lean on occasional volumes without colliding with neighbors
+  const leanDeg = index % 7 === 5 ? -2.2 : index % 9 === 3 ? 1.4 : 0;
+
+  return {
+    heightPx: heights[(book.id + index) % heights.length],
+    widthPx: Math.max(40, widths[(book.id * 3 + index) % widths.length] + extraThick),
+    leanDeg,
+    bandPattern: patterns[(book.id + index) % patterns.length],
+    textureKind: textures[(book.id + index) % textures.length],
+    headbandColor: slug === 'neet-books' || slug === 'ssc-books' ? '#D7C39A' : '#B48A3E',
+    paperEdgeColor: slug === 'indian-novels' ? '#EFE4CE' : '#F6F1E5',
+  };
+}
+
 export function getSpinePalette(book: Book): { bg: string; text: string; accent: string } {
   const slug = book.categorySlug.toLowerCase();
   if (slug === 'ssc-books') return { bg: '#1F4E46', text: '#F8F6F1', accent: '#D7C39A' };

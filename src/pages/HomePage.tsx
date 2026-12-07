@@ -153,8 +153,8 @@ export const HomePage: React.FC = () => {
 
       {/* 1. Editorial Hero Section + Interactive 3D Spotlight Shelf */}
       <section className="border-b border-[#E2DDD3] bg-[#F8F6F1] editorial-paper-texture">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 lg:py-11">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-9 items-center">
             <div className="lg:col-span-5 flex flex-col justify-center">
               <p className="text-xs font-medium tracking-[0.18em] uppercase text-[#1F4E46] mb-3">
                 Hyderabad&apos;s Curated Book Library
@@ -202,9 +202,9 @@ export const HomePage: React.FC = () => {
 
       {/* 1B. Interactive Board & Genre Quick Shelf */}
       {activeShelfBooks.length > 0 && (
-        <section className="border-b border-[#E2DDD3] bg-white py-12 sm:py-14">
+        <section className="border-b border-[#E2DDD3] bg-white py-8 sm:py-10">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-4">
               <div>
                 <p className="text-xs font-medium uppercase tracking-widest text-[#787268] inline-flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5 text-[#B48A3E]" />
@@ -224,7 +224,7 @@ export const HomePage: React.FC = () => {
             </div>
 
             {/* Interactive Shelf Tabs with Motion Indicator */}
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-6">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-4">
               {SHELF_TRACKS.map((track) => {
                 const isActive = activeShelfSlug === track.slug;
                 return (
@@ -269,8 +269,8 @@ export const HomePage: React.FC = () => {
       )}
 
       {/* 1C. Interactive Reading Studio Invitation */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12">
-        <div className="rounded-2xl border border-[#DDD6C8] editorial-dark-stage text-white p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center shadow-lg">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+        <div className="rounded-2xl border border-[#DDD6C8] editorial-dark-stage text-white p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center shadow-lg">
           <div className="lg:col-span-6 space-y-4">
             <p className="text-xs font-medium uppercase tracking-[0.18em] text-[#D7C39A]">
               New Interactive Experience
@@ -336,8 +336,8 @@ export const HomePage: React.FC = () => {
 
       {/* 2. Featured Books */}
       {settings.showFeaturedSection && data.featuredBooks.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-          <div className="flex items-end justify-between gap-4 mb-8">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+          <div className="flex items-end justify-between gap-4 mb-5">
             <div>
               <p className="text-xs font-medium uppercase tracking-widest text-[#787268]">Editorial Selection</p>
               <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1A1917] mt-1">
@@ -367,9 +367,9 @@ export const HomePage: React.FC = () => {
 
       {/* 3. Popular Categories */}
       {settings.showCategoriesSection && data.categories.length > 0 && (
-        <section className="border-y border-[#E2DDD3] bg-[#EFECE5]/45 py-12 sm:py-16">
+        <section className="border-y border-[#E2DDD3] bg-[#EFECE5]/45 py-8 sm:py-10">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-end justify-between gap-4 mb-8">
+            <div className="flex items-end justify-between gap-4 mb-5">
               <div>
                 <p className="text-xs font-medium uppercase tracking-widest text-[#787268]">Browse by Discipline</p>
                 <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1A1917] mt-1">
@@ -384,14 +384,14 @@ export const HomePage: React.FC = () => {
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-              {data.categories.slice(0, 12).map((cat) => (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
+              {data.categories.slice(0, 8).map((cat) => (
                 <Link
                   key={cat.id}
                   to={`/categories/${cat.slug}`}
-                  className="group bg-white border border-[#E2DDD3] rounded-xl overflow-hidden hover:border-[#B48A3E]/60 transition-all hover:shadow-md flex items-center gap-3.5 p-3"
+                  className="group bg-white border border-[#E2DDD3] rounded-xl overflow-hidden hover:border-[#B48A3E]/60 transition-colors hover:shadow-sm flex items-center gap-3 p-2.5"
                 >
-                  <div className="w-16 h-16 rounded-lg overflow-hidden bg-[#EFECE5] shrink-0 border border-[#E2DDD3]/70">
+                  <div className="w-12 h-12 rounded-lg overflow-hidden bg-[#EFECE5] shrink-0 border border-[#E2DDD3]/70">
                     <ProtectedImage
                       src={cat.imageUrl}
                       alt={cat.name}
@@ -400,13 +400,13 @@ export const HomePage: React.FC = () => {
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h3 className="font-serif text-sm sm:text-base font-semibold text-[#1A1917] group-hover:text-[#1F4E46] transition-colors truncate">
+                    <h3 className="font-serif text-sm font-semibold text-[#1A1917] group-hover:text-[#1F4E46] transition-colors truncate">
                       {cat.name}
                     </h3>
-                    <p className="mt-0.5 text-xs text-[#787268] line-clamp-1">
+                    <p className="mt-0.5 text-[11px] text-[#787268] line-clamp-1">
                       {cat.description}
                     </p>
-                    <p className="mt-1.5 text-[11px] font-medium text-[#1F4E46] tabular-nums">
+                    <p className="mt-1 text-[11px] font-medium text-[#1F4E46] tabular-nums">
                       {cat.bookCount ?? 0} {cat.bookCount === 1 ? 'book' : 'books'}
                     </p>
                   </div>
@@ -419,8 +419,8 @@ export const HomePage: React.FC = () => {
 
       {/* 4. Recently Added Books */}
       {settings.showRecentSection && data.recentBooks.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-          <div className="flex items-end justify-between gap-4 mb-8">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+          <div className="flex items-end justify-between gap-4 mb-5">
             <div>
               <p className="text-xs font-medium uppercase tracking-widest text-[#787268]">Fresh to the Catalog</p>
               <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1A1917] mt-1">
@@ -450,9 +450,9 @@ export const HomePage: React.FC = () => {
 
       {/* 5. Trending Discoveries */}
       {settings.showTrendingSection && data.trendingBooks.length > 0 && (
-        <section className="border-t border-[#E2DDD3] bg-white py-12 sm:py-16">
+        <section className="border-t border-[#E2DDD3] bg-white py-8 sm:py-10">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-end justify-between gap-4 mb-8">
+            <div className="flex items-end justify-between gap-4 mb-5">
               <div>
                 <p className="text-xs font-medium uppercase tracking-widest text-[#787268]">Most Explored</p>
                 <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1A1917] mt-1">
@@ -483,8 +483,8 @@ export const HomePage: React.FC = () => {
 
       {/* 6. Featured Authors */}
       {settings.showAuthorsSection && data.authors.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 border-t border-[#E2DDD3]">
-          <div className="flex items-end justify-between gap-4 mb-8">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 border-t border-[#E2DDD3]">
+          <div className="flex items-end justify-between gap-4 mb-5">
             <div>
               <p className="text-xs font-medium uppercase tracking-widest text-[#787268]">Voices &amp; Thinkers</p>
               <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1A1917] mt-1">
@@ -499,14 +499,14 @@ export const HomePage: React.FC = () => {
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {data.authors.slice(0, 6).map((author) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {data.authors.slice(0, 3).map((author) => (
               <Link
                 key={author.id}
                 to={`/authors/${author.slug}`}
-                className="group p-5 bg-white border border-[#E2DDD3] rounded-xl hover:border-[#1F4E46]/50 transition-all flex items-start gap-4"
+                className="group p-4 bg-white border border-[#E2DDD3] rounded-xl hover:border-[#1F4E46]/50 transition-colors flex items-start gap-3.5"
               >
-                <div className="w-14 h-14 rounded-full bg-[#EFECE5] border border-[#E2DDD3] shrink-0 overflow-hidden flex items-center justify-center font-serif text-lg font-semibold text-[#1F4E46]">
+                <div className="w-12 h-12 rounded-full bg-[#EFECE5] border border-[#E2DDD3] shrink-0 overflow-hidden flex items-center justify-center font-serif text-base font-semibold text-[#1F4E46]">
                   {author.portraitUrl ? (
                     <ProtectedImage
                       src={author.portraitUrl}
@@ -518,13 +518,13 @@ export const HomePage: React.FC = () => {
                   )}
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-serif text-lg font-semibold text-[#1A1917] group-hover:text-[#1F4E46] transition-colors">
+                  <h3 className="font-serif text-base font-semibold text-[#1A1917] group-hover:text-[#1F4E46] transition-colors">
                     {author.name}
                   </h3>
                   <p className="text-xs text-[#787268] mt-0.5 truncate">
                     {author.expertise.slice(0, 2).join(' · ')}
                   </p>
-                  <p className="text-xs text-[#4A463F] mt-2 line-clamp-2 leading-relaxed">
+                  <p className="text-xs text-[#4A463F] mt-1.5 line-clamp-2 leading-relaxed">
                     {author.biography}
                   </p>
                 </div>
@@ -536,9 +536,9 @@ export const HomePage: React.FC = () => {
 
       {/* 7. Curated Collections */}
       {settings.showCollectionsSection && data.collections.length > 0 && (
-        <section className="border-y border-[#E2DDD3] bg-[#EFECE5]/45 py-12 sm:py-16">
+        <section className="border-y border-[#E2DDD3] bg-[#EFECE5]/45 py-8 sm:py-10">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-end justify-between gap-4 mb-8">
+            <div className="flex items-end justify-between gap-4 mb-5">
               <div>
                 <p className="text-xs font-medium uppercase tracking-widest text-[#787268]">Thematic Reading</p>
                 <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1A1917] mt-1">
@@ -553,12 +553,12 @@ export const HomePage: React.FC = () => {
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {data.collections.slice(0, 4).map((col) => (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {data.collections.slice(0, 2).map((col) => (
                 <Link
                   key={col.id}
                   to={`/collections/${col.slug}`}
-                  className="group bg-white border border-[#E2DDD3] rounded-2xl overflow-hidden hover:shadow-md transition-all grid grid-cols-1 sm:grid-cols-5"
+                  className="group bg-white border border-[#E2DDD3] rounded-2xl overflow-hidden hover:shadow-md transition-shadow grid grid-cols-1 sm:grid-cols-5"
                 >
                   <div className="sm:col-span-2 aspect-[4/3] sm:aspect-auto bg-[#EFECE5] overflow-hidden">
                     <ProtectedImage
@@ -568,19 +568,19 @@ export const HomePage: React.FC = () => {
                       className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                     />
                   </div>
-                  <div className="sm:col-span-3 p-5 flex flex-col justify-between">
+                  <div className="sm:col-span-3 p-4 sm:p-5 flex flex-col justify-between">
                     <div>
                       <span className="text-xs text-[#787268] tabular-nums">
                         {col.bookCount ?? col.books?.length ?? 0} curated books
                       </span>
-                      <h3 className="font-serif text-xl font-semibold text-[#1A1917] group-hover:text-[#1F4E46] transition-colors mt-1">
+                      <h3 className="font-serif text-lg sm:text-xl font-semibold text-[#1A1917] group-hover:text-[#1F4E46] transition-colors mt-1">
                         {col.name}
                       </h3>
-                      <p className="mt-2 text-sm text-[#4A463F] line-clamp-2 leading-relaxed">
+                      <p className="mt-1.5 text-sm text-[#4A463F] line-clamp-2 leading-relaxed">
                         {col.description}
                       </p>
                     </div>
-                    <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#1F4E46]">
+                    <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#1F4E46]">
                       Explore Collection <ArrowRight className="w-3.5 h-3.5" />
                     </span>
                   </div>
@@ -593,8 +593,8 @@ export const HomePage: React.FC = () => {
 
       {/* 8. Personalized Recommendations Preview */}
       {settings.showRecommendationsSection && recommendations.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
             <div>
               <p className="text-xs font-medium uppercase tracking-widest text-[#787268]">
                 Transparent Metadata Matching
@@ -627,8 +627,8 @@ export const HomePage: React.FC = () => {
 
       {/* 9. Newsletter Subscription */}
       {settings.showNewsletterSection && (
-        <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="bg-white border border-[#E2DDD3] rounded-2xl p-6 sm:p-10 text-center">
+        <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <div className="bg-white border border-[#E2DDD3] rounded-2xl p-6 sm:p-8 text-center">
             <Sparkles className="w-5 h-5 text-[#1F4E46] mx-auto mb-3" aria-hidden="true" />
             <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1A1917]">
               Receive Curated Reading Dispatches

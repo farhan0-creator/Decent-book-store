@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -19,6 +19,11 @@ import { useAuth } from '../context/AuthContext';
 import { useBag } from '../context/BagContext';
 import { apiFetch, trackAnalyticsEvent } from '../utils/api';
 import { instantSearchCatalog } from '../utils/discovery';
+import {
+  computeNextScrollTarget,
+  DEFAULT_SMOOTH_SCROLL_CONFIG,
+  stepSmoothScroll,
+} from '../utils/smoothScroll';
 import { ProtectedImage } from './ProtectedImage';
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -28,7 +33,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const navigate = useNavigate();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const progressBarRef = useRef<HTMLDivElement>(null);
   const [catalogLoaded, setCatalogLoaded] = useState(false);
   const [catalogBooks, setCatalogBooks] = useState<Book[]>([]);
   const [catalogCategories, setCatalogCategories] = useState<Category[]>([]);
@@ -36,6 +41,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
+    if (progressBarRef.current) {
+      progressBarRef.current.style.transform = 'scaleX(0)';
+    }
     trackAnalyticsEvent({
       eventType: 'page_view',
       path: location.pathname,
@@ -43,17 +51,109 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   }, [location.pathname]);
 
   useEffect(() => {
-    const onScroll = () => {
+    let progressRafId = 0;
+    const updateProgress = () => {
+      progressRafId = 0;
+      const bar = progressBarRef.current;
+      if (!bar) return;
       const doc = document.documentElement;
       const total = doc.scrollHeight - window.innerHeight;
-      if (total <= 0) {
-        setScrollProgress(0);
+      const ratio = total <= 0 ? 0 : Math.min(1, Math.max(0, window.scrollY / total));
+      bar.style.transform = `scaleX(${ratio})`;
+    };
+
+    const scheduleProgress = () => {
+      if (progressRafId !== 0) return;
+      progressRafId = window.requestAnimationFrame(updateProgress);
+    };
+
+    // Smooth, gentle damped wheel scrolling
+    let wheelRafId = 0;
+    let currentY = window.scrollY;
+    let targetY = window.scrollY;
+
+    const canScrollNested = (startEl: EventTarget | null, deltaY: number): boolean => {
+      let el = startEl instanceof HTMLElement ? startEl : null;
+      while (el && el !== document.body && el !== document.documentElement) {
+        if (el.getAttribute('role') === 'dialog') {
+          return true;
+        }
+        const style = window.getComputedStyle(el);
+        const overflowY = style.overflowY;
+        if ((overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1) {
+          if (deltaY < 0 && el.scrollTop > 0) return true;
+          if (deltaY > 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1) return true;
+        }
+        el = el.parentElement;
+      }
+      return false;
+    };
+
+    const tickWheel = () => {
+      const { nextY, done } = stepSmoothScroll(
+        currentY,
+        targetY,
+        DEFAULT_SMOOTH_SCROLL_CONFIG.damping,
+        DEFAULT_SMOOTH_SCROLL_CONFIG.stopThreshold
+      );
+      currentY = nextY;
+      window.scrollTo(0, currentY);
+      updateProgress();
+
+      if (done) {
+        wheelRafId = 0;
         return;
       }
-      setScrollProgress(Math.min(1, Math.max(0, window.scrollY / total)));
+      wheelRafId = window.requestAnimationFrame(tickWheel);
     };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.deltaY === 0) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (canScrollNested(e.target, e.deltaY)) return;
+
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      if (maxScroll <= 0) return;
+
+      e.preventDefault();
+      if (wheelRafId === 0) {
+        currentY = window.scrollY;
+        targetY = window.scrollY;
+      }
+      targetY = computeNextScrollTarget(
+        targetY,
+        e.deltaY,
+        e.deltaMode,
+        window.innerHeight,
+        maxScroll,
+        DEFAULT_SMOOTH_SCROLL_CONFIG.speedMultiplier
+      );
+
+      if (wheelRafId === 0) {
+        wheelRafId = window.requestAnimationFrame(tickWheel);
+      }
+    };
+
+    const onNativeScroll = () => {
+      if (wheelRafId === 0 || Math.abs(window.scrollY - currentY) > 2.5) {
+        if (wheelRafId !== 0) {
+          window.cancelAnimationFrame(wheelRafId);
+          wheelRafId = 0;
+        }
+        currentY = window.scrollY;
+        targetY = window.scrollY;
+      }
+      scheduleProgress();
+    };
+
+    window.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('scroll', onNativeScroll, { passive: true });
+    return () => {
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('scroll', onNativeScroll);
+      if (progressRafId !== 0) window.cancelAnimationFrame(progressRafId);
+      if (wheelRafId !== 0) window.cancelAnimationFrame(wheelRafId);
+    };
   }, []);
 
   useEffect(() => {
@@ -204,8 +304,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         {/* Subtle Editorial Reading Progress Hairline */}
         <div className="h-[2px] w-full bg-transparent overflow-hidden pointer-events-none">
           <div
-            className="h-full bg-[#1F4E46] origin-left transition-transform duration-150 ease-out"
-            style={{ transform: `scaleX(${scrollProgress})` }}
+            ref={progressBarRef}
+            className="h-full bg-[#1F4E46] origin-left"
+            style={{ transform: 'scaleX(0)' }}
           />
         </div>
       </header>
@@ -367,8 +468,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       <main className="flex-1">{children}</main>
 
       {/* Editorial Footer */}
-      <footer className="border-t border-[#E2DDD3] bg-[#EFECE5]/60 mt-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <footer className="border-t border-[#E2DDD3] bg-[#EFECE5]/60 mt-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-9">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
             <div>
               <Link to="/" className="font-serif text-lg font-semibold text-[#1A1917]">

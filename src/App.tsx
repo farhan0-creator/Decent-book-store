@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { AuthProvider } from './context/AuthContext';
 import { BagProvider } from './context/BagContext';
+import { BookTransitionProvider } from './context/BookTransitionContext';
 import { Layout } from './components/Layout';
 import { BookBagDrawer } from './components/BookBagDrawer';
 import { HomePage } from './pages/HomePage';
@@ -29,7 +30,8 @@ export default function App() {
       <BrowserRouter>
         <AuthProvider>
           <BagProvider>
-            <Routes>
+            <BookTransitionProvider>
+              <Routes>
               <Route path="/admin/login" element={<AdminLoginPage />} />
               <Route path="/admin" element={<AdminDashboardPage />} />
 
@@ -156,6 +158,7 @@ export default function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             <BookBagDrawer />
+            </BookTransitionProvider>
           </BagProvider>
         </AuthProvider>
       </BrowserRouter>

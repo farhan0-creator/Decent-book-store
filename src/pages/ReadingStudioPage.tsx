@@ -75,7 +75,7 @@ export const ReadingStudioPage: React.FC = () => {
   const handleInspectBook = (book: Book) => {
     setSelectedBook(book);
     setActiveTab('workbench');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   return (

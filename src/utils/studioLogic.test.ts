@@ -5,6 +5,7 @@ import {
   buildBookSpreadPages,
   calculateStudyPlan,
   compareTwoBooks,
+  getBookSpineSpec,
   sortShelfBooks,
 } from './studioLogic';
 
@@ -110,4 +111,13 @@ test('buildBookSpreadPages generates 4 structured readable spread pages', () => 
   assert.equal(pages.length, 4);
   assert.equal(pages[0].pageNumber, 1);
   assert.equal(pages[3].heading, 'Reading & Study Notes');
+});
+
+test('getBookSpineSpec computes physical dimensions, thickness, and material finish', () => {
+  const neetBook = makeBook({ id: 4, categorySlug: 'neet-books' });
+  const magBook = makeBook({ id: 4, categorySlug: 'indian-magazines' });
+  const neetSpec = getBookSpineSpec(neetBook, 0);
+  const magSpec = getBookSpineSpec(magBook, 0);
+  assert.ok(neetSpec.widthPx > magSpec.widthPx);
+  assert.ok(neetSpec.heightPx >= 220);
 });

@@ -42,6 +42,7 @@ export const ProtectedImage: React.FC<ProtectedImageProps> = ({
       src={validSrc}
       alt={alt}
       loading={eager ? 'eager' : 'lazy'}
+      decoding={eager ? 'sync' : 'async'}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={className}

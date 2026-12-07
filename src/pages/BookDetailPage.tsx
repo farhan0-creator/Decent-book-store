@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Banknote, Bookmark, Check, ChevronRight, FolderPlus, Info } from 'lucide-react';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Banknote, Bookmark, Check, ChevronRight, FolderPlus, Info, ShoppingBag } from 'lucide-react';
 import type { Author, Book } from '../types';
 import { apiFetch } from '../utils/api';
 import { applySeo } from '../utils/seo';
 import { useAuth } from '../context/AuthContext';
+import { useBag } from '../context/BagContext';
 import { BookCard } from '../components/BookCard';
 import { BookCover3DInspector } from '../components/BookCover3DInspector';
 import { CodOrderModal } from '../components/CodOrderModal';
@@ -18,6 +19,10 @@ interface BookDetailPayload {
 
 export const BookDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const openedFromShelf = searchParams.get('opened') === '1';
+  const { addToBag, isInBag, openDrawer } = useBag();
   const {
     user,
     isSaved,
@@ -82,6 +87,15 @@ export const BookDetailPage: React.FC = () => {
       });
   }, [slug, recordRecentBook]);
 
+  useEffect(() => {
+    if (!loading && data && location.hash === '#buying-section' && window.innerWidth < 768) {
+      const el = document.getElementById('buying-section');
+      if (el) {
+        el.scrollIntoView({ block: 'center', behavior: 'auto' });
+      }
+    }
+  }, [loading, data, location.hash]);
+
   if (loading) {
     return (
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -125,7 +139,7 @@ export const BookDetailPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+    <div className={`max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 ${openedFromShelf ? 'book-arrival-spread' : ''}`}>
       {/* Breadcrumbs */}
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[#787268] mb-8 overflow-x-auto whitespace-nowrap">
         <Link to="/" className="hover:text-[#1A1917]">Home</Link>
@@ -146,50 +160,76 @@ export const BookDetailPage: React.FC = () => {
         </div>
 
         <div className="md:col-span-8 lg:col-span-8">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#787268] mb-2">
-            <Link to={`/categories/${book.categorySlug}`} className="font-medium text-[#1F4E46] hover:underline">
-              {book.categoryName}
-            </Link>
-            <span aria-hidden="true">·</span>
-            <span className="tabular-nums">{book.viewCount} explorations</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono font-semibold text-[#1A1917]">₹{book.priceInr || 399} (COD)</span>
-          </div>
+          <div
+            id="buying-section"
+            className={`rounded-2xl transition-colors ${
+              openedFromShelf
+                ? 'bg-white border border-[#B48A3E]/50 p-5 sm:p-6 shadow-md'
+                : 'bg-white border border-[#E2DDD3] p-5 sm:p-6 shadow-sm'
+            }`}
+          >
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#787268] mb-2">
+              <Link to={`/categories/${book.categorySlug}`} className="font-medium text-[#1F4E46] hover:underline">
+                {book.categoryName}
+              </Link>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">{book.viewCount} explorations</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-[#1F4E46] font-medium">COD Dispatch Ready</span>
+            </div>
 
-          <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-semibold text-[#1A1917] leading-tight">
-            {book.title}
-          </h1>
+            <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-semibold text-[#1A1917] leading-tight">
+              {book.title}
+            </h1>
 
-          <p className="mt-3 text-base text-[#4A463F]">
-            By{' '}
-            <Link to={`/authors/${book.authorSlug}`} className="font-semibold text-[#1A1917] hover:text-[#1F4E46] underline decoration-[#CFC8BA] underline-offset-4">
-              {book.authorName}
-            </Link>
-          </p>
+            <div className="mt-3 flex flex-wrap items-baseline justify-between gap-3">
+              <p className="text-base text-[#4A463F]">
+                By{' '}
+                <Link to={`/authors/${book.authorSlug}`} className="font-semibold text-[#1A1917] hover:text-[#1F4E46] underline decoration-[#CFC8BA] underline-offset-4">
+                  {book.authorName}
+                </Link>
+              </p>
+              <p className="font-mono text-2xl font-bold text-[#1F4E46] tabular-nums">
+                ₹{book.priceInr || 399}
+              </p>
+            </div>
 
-          {/* Actions */}
-          <div className="mt-6 flex flex-wrap items-center gap-3 relative">
-            <button
-              type="button"
-              onClick={() => setCodModalOpen(true)}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1F4E46] text-white hover:bg-[#173B35] text-sm font-semibold inline-flex items-center gap-2 transition-colors shadow-sm cursor-pointer"
-            >
-              <Banknote className="w-4 h-4" />
-              <span>Buy Now · ₹{book.priceInr || 399} (COD)</span>
-            </button>
+            {/* Buying Section Actions */}
+            <div className="mt-5 flex flex-wrap items-center gap-2.5 relative">
+              <button
+                type="button"
+                onClick={() => setCodModalOpen(true)}
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1F4E46] text-white hover:bg-[#173B35] text-sm font-semibold inline-flex items-center gap-2 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
+              >
+                <Banknote className="w-4 h-4" />
+                <span>Buy Now · ₹{book.priceInr || 399} (COD)</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => toggleSaveBook(book, 'saved')}
-              className={`min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition-colors border ${
-                saved
-                  ? 'bg-[#1F4E46]/10 border-[#1F4E46]/30 text-[#1F4E46]'
-                  : 'bg-white border-[#CFC8BA] text-[#1A1917] hover:border-[#1A1917]'
-              }`}
-            >
-              {saved ? <Check className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
-              <span>{saved ? 'Saved in My Library' : 'Save to My Library'}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => (isInBag(book.id) ? openDrawer() : addToBag(book))}
+                className={`min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition-colors border whitespace-nowrap cursor-pointer ${
+                  isInBag(book.id)
+                    ? 'bg-[#B48A3E]/15 border-[#B48A3E] text-[#1A1917]'
+                    : 'bg-[#F8F6F1] border-[#CFC8BA] text-[#1A1917] hover:border-[#1F4E46]'
+                }`}
+              >
+                <ShoppingBag className="w-4 h-4 text-[#1F4E46]" />
+                <span>{isInBag(book.id) ? 'In Reading Bag' : 'Add to Reading Bag'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => toggleSaveBook(book, 'saved')}
+                className={`min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition-colors border whitespace-nowrap ${
+                  saved
+                    ? 'bg-[#1F4E46]/10 border-[#1F4E46]/30 text-[#1F4E46]'
+                    : 'bg-white border-[#CFC8BA] text-[#1A1917] hover:border-[#1A1917]'
+                }`}
+              >
+                {saved ? <Check className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
+                <span>{saved ? 'Saved in Library' : 'Save Book'}</span>
+              </button>
 
             {!saved && (
               <button
@@ -232,6 +272,7 @@ export const BookDetailPage: React.FC = () => {
               <span className="text-xs text-[#1F4E46] font-medium">Marked as Interested</span>
             )}
             {listFeedback && <span className="text-xs text-[#1F4E46] font-medium">{listFeedback}</span>}
+          </div>
           </div>
 
           {/* Description & Overview */}

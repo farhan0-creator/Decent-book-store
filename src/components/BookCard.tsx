@@ -260,10 +260,10 @@ export const BookCard: React.FC<BookCardProps> = ({
               setQuickViewOpen(true);
             }}
             aria-label={`Quick view pop-up for ${book.title}`}
-            className={`absolute top-2.5 left-2.5 z-20 min-h-[34px] px-2.5 rounded-lg border border-[#E2DDD3]/80 flex items-center gap-1 text-[11px] font-medium transition-all backdrop-blur-md ${
+            className={`absolute top-2.5 left-2.5 z-20 min-h-[34px] px-2.5 rounded-lg border border-[#E2DDD3]/80 flex items-center gap-1 text-[11px] font-medium transition-opacity duration-150 ${
               isSelected
                 ? 'bg-white/95 text-[#1A1917] shadow-md opacity-100'
-                : 'bg-white/90 text-[#1A1917] opacity-0 sm:group-hover:opacity-100 hover:bg-white shadow-sm'
+                : 'bg-white/95 text-[#1A1917] opacity-0 sm:group-hover:opacity-100 hover:bg-white shadow-sm'
             }`}
           >
             <Sparkles className="w-3 h-3 text-[#B48A3E]" />
@@ -275,10 +275,10 @@ export const BookCard: React.FC<BookCardProps> = ({
             type="button"
             onClick={handleSaveClick}
             aria-label={saved ? `Remove ${book.title} from My Library` : `Save ${book.title} to My Library`}
-            className={`absolute top-2.5 right-2.5 z-20 min-w-[36px] min-h-[36px] rounded-lg border flex items-center justify-center transition-all backdrop-blur-md ${
+            className={`absolute top-2.5 right-2.5 z-20 min-w-[36px] min-h-[36px] rounded-lg border flex items-center justify-center transition-opacity duration-150 ${
               saved
-                ? 'bg-[#1F4E46] border-[#1F4E46] text-white shadow-md scale-105'
-                : 'bg-white/90 border-[#E2DDD3]/80 text-[#1A1917] opacity-90 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-white shadow-sm'
+                ? 'bg-[#1F4E46] border-[#1F4E46] text-white shadow-md'
+                : 'bg-white/95 border-[#E2DDD3]/80 text-[#1A1917] opacity-90 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-white shadow-sm'
             }`}
           >
             {saved ? <Check className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
