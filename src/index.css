@@ -123,25 +123,38 @@
   transform: rotateY(180deg) translateZ(18px);
 }
 
+.book-core-3d {
+  position: absolute;
+  inset: 1px;
+  transform: translateZ(0px);
+  background: #231E18;
+  pointer-events: none;
+}
+
 .book-spine-3d {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 0;
+  left: -18px;
   width: 36px;
-  transform-origin: left center;
-  transform: translateZ(18px) rotateY(-90deg);
+  transform-origin: center center;
+  transform: rotateY(-90deg);
   backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .book-edge-right-3d {
   position: absolute;
-  top: 4px;
-  bottom: 4px;
-  right: 0;
-  width: 34px;
-  transform-origin: right center;
-  transform: translateZ(18px) rotateY(90deg);
+  top: 0;
+  bottom: 0;
+  right: -18px;
+  width: 36px;
+  transform-origin: center center;
+  transform: rotateY(90deg);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-left: 3px solid #2A241E;
+  border-right: 3px solid #2A241E;
   background: repeating-linear-gradient(
     90deg,
     #FAF7F0 0px,
@@ -150,6 +163,65 @@
     #E6E0D3 3px
   );
   box-shadow: inset 0 0 12px rgba(26, 25, 23, 0.14);
+}
+
+.book-edge-top-3d {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -18px;
+  height: 36px;
+  transform-origin: center center;
+  transform: rotateX(90deg);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-top: 3px solid #2A241E;
+  border-bottom: 3px solid #2A241E;
+  background: repeating-linear-gradient(
+    180deg,
+    #FAF7F0 0px,
+    #FAF7F0 2px,
+    #E5DEC9 2px,
+    #E5DEC9 3px
+  );
+  box-shadow: inset 0 0 10px rgba(26, 25, 23, 0.16);
+}
+
+.book-edge-bottom-3d {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -18px;
+  height: 36px;
+  transform-origin: center center;
+  transform: rotateX(-90deg);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-top: 3px solid #2A241E;
+  border-bottom: 3px solid #2A241E;
+  background: repeating-linear-gradient(
+    180deg,
+    #F5F0E4 0px,
+    #F5F0E4 2px,
+    #DFD7C4 2px,
+    #DFD7C4 3px
+  );
+  box-shadow: inset 0 0 10px rgba(26, 25, 23, 0.2);
+}
+
+.display-ledge-plank {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 236, 208, 0.05) 0px,
+      rgba(255, 236, 208, 0.05) 4px,
+      transparent 4px,
+      transparent 16px
+    ),
+    linear-gradient(180deg, #8B633F 0%, #68472A 32%, #472E19 78%, #2E1C0E 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 178, 0.4),
+    0 14px 26px -10px rgba(26, 20, 14, 0.45);
 }
 
 /* Smooth horizontal shelf scroll helper */

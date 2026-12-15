@@ -1,70 +1,119 @@
-import React, { useRef, useState } from 'react';
-import { RotateCw, Layers, BookOpen } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { BookOpen, Layers, Move, RotateCw } from 'lucide-react';
 import type { Book } from '../types';
+import { computeDragOrbitAngles, type OrbitAngles } from '../utils/interactiveShowcase';
+import { getSpinePalette } from '../utils/studioLogic';
 import { ProtectedImage } from './ProtectedImage';
 
-type InspectorView = 'front' | 'angle' | 'back';
+type InspectorPreset = 'front' | 'angle' | 'back' | 'custom';
 
 interface BookCover3DInspectorProps {
   book: Book;
 }
 
 export const BookCover3DInspector: React.FC<BookCover3DInspectorProps> = ({ book }) => {
-  const [view, setView] = useState<InspectorView>('front');
-  const [hoverTilt, setHoverTilt] = useState({ rx: 0, ry: 0, mx: 50, my: 40 });
-  const [isHovering, setIsHovering] = useState(false);
+  const [preset, setPreset] = useState<InspectorPreset>('front');
+  const [orbit, setOrbit] = useState<OrbitAngles>({ yaw: 0, pitch: 0 });
+  const [autoSpin, setAutoSpin] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [hoverSpot, setHoverSpot] = useState({ mx: 50, my: 40, active: false });
   const frameRef = useRef<HTMLDivElement>(null);
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!frameRef.current || view !== 'front') return;
-    const rect = frameRef.current.getBoundingClientRect();
-    const xPct = ((e.clientX - rect.left) / rect.width) * 100;
-    const yPct = ((e.clientY - rect.top) / rect.height) * 100;
-    const nx = (xPct - 50) / 50;
-    const ny = (yPct - 50) / 50;
-    setHoverTilt({
-      rx: -ny * 7,
-      ry: nx * 9,
-      mx: Math.max(0, Math.min(100, xPct)),
-      my: Math.max(0, Math.min(100, yPct)),
-    });
+  const spinePalette = getSpinePalette(book);
+
+  useEffect(() => {
+    setPreset('front');
+    setOrbit({ yaw: 0, pitch: 0 });
+    setAutoSpin(false);
+  }, [book.id]);
+
+  useEffect(() => {
+    if (!autoSpin || isDragging) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const id = window.setInterval(() => {
+      setPreset('custom');
+      setOrbit((prev) => ({
+        yaw: prev.yaw >= 180 ? -178 : prev.yaw + 2,
+        pitch: prev.pitch,
+      }));
+    }, 45);
+    return () => window.clearInterval(id);
+  }, [autoSpin, isDragging]);
+
+  const selectPreset = (next: Exclude<InspectorPreset, 'custom'>) => {
+    setAutoSpin(false);
+    setPreset(next);
+    if (next === 'front') setOrbit({ yaw: 0, pitch: 0 });
+    if (next === 'angle') setOrbit({ yaw: 44, pitch: 5 });
+    if (next === 'back') setOrbit({ yaw: 180, pitch: 0 });
   };
 
-  const getTransform = () => {
-    if (view === 'back') return 'rotateY(180deg)';
-    if (view === 'angle') return 'rotateY(34deg) rotateX(4deg)';
-    if (isHovering) {
-      return `rotateX(${hoverTilt.rx.toFixed(2)}deg) rotateY(${hoverTilt.ry.toFixed(2)}deg) translateY(-4px)`;
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    lastPointerRef.current = { x: e.clientX, y: e.clientY };
+    setIsDragging(true);
+    setAutoSpin(false);
+    setPreset('custom');
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (frameRef.current) {
+      const rect = frameRef.current.getBoundingClientRect();
+      const mx = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+      const my = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+      setHoverSpot({ mx, my, active: true });
     }
-    return 'rotateY(0deg) rotateX(0deg)';
+
+    if (!isDragging || !lastPointerRef.current) return;
+    const dx = e.clientX - lastPointerRef.current.x;
+    const dy = e.clientY - lastPointerRef.current.y;
+    lastPointerRef.current = { x: e.clientX, y: e.clientY };
+    setOrbit((prev) => computeDragOrbitAngles(prev, dx, dy, 0.58));
   };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    lastPointerRef.current = null;
+    setIsDragging(false);
+  };
+
+  const displayTransform = `rotateX(${orbit.pitch}deg) rotateY(${orbit.yaw}deg)`;
 
   return (
     <div className="space-y-4">
       <div
         ref={frameRef}
-        onMouseEnter={() => setIsHovering(true)}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
         onMouseLeave={() => {
-          setIsHovering(false);
-          setHoverTilt({ rx: 0, ry: 0, mx: 50, my: 40 });
+          setHoverSpot((prev) => ({ ...prev, active: false }));
         }}
-        onMouseMove={handleMouseMove}
-        className="book-stage-3d max-w-sm mx-auto"
+        className={`book-stage-3d max-w-sm mx-auto select-none touch-none ${
+          isDragging ? 'cursor-grabbing' : 'cursor-grab'
+        }`}
+        aria-label={`Interactive 360 degree 3D hardcover specimen of ${book.title}. Drag to rotate.`}
       >
         <div
-          className="book-flip-inner aspect-[3/4] w-full cursor-pointer"
+          className="book-flip-inner aspect-[3/4] w-full"
           style={{
-            transform: getTransform(),
+            transform: displayTransform,
+            transition: isDragging || autoSpin ? 'none' : undefined,
           }}
-          onClick={() => setView((prev) => (prev === 'front' ? 'angle' : prev === 'angle' ? 'back' : 'front'))}
-          title="Click to rotate hardcover edition"
         >
+          {/* Solid Inner Hardcover Core */}
+          <div className="book-core-3d" style={{ backgroundColor: spinePalette.bg }} />
+
           {/* Front Cover Face */}
           <div
-            className="book-face-front absolute inset-0 rounded-r-xl rounded-l-[4px] overflow-hidden bg-[#EFECE5] border border-[#E2DDD3] shadow-xl"
+            className="book-face-front absolute inset-0 rounded-r-[4px] rounded-l-none overflow-hidden bg-[#EFECE5] border border-[#D8D0C1] shadow-xl"
             style={{
-              ['--mx' as string]: `${hoverTilt.mx}%`,
-              ['--my' as string]: `${hoverTilt.my}%`,
+              ['--mx' as string]: `${hoverSpot.mx}%`,
+              ['--my' as string]: `${hoverSpot.my}%`,
             }}
           >
             <ProtectedImage
@@ -72,31 +121,36 @@ export const BookCover3DInspector: React.FC<BookCover3DInspectorProps> = ({ book
               alt={`${book.title} cover`}
               fallbackTitle={book.title}
               eager
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover pointer-events-none"
             />
             <div className="absolute inset-0 pointer-events-none book-spine-sheen" />
             <div
               className={`absolute inset-0 pointer-events-none book-spotlight ${
-                isHovering && view === 'front' ? 'opacity-100' : 'opacity-0'
+                hoverSpot.active && Math.abs(orbit.yaw) < 55 ? 'opacity-100' : 'opacity-0'
               }`}
             />
           </div>
 
           {/* 3D Left Hardcover Spine */}
-          <div className="book-spine-3d bg-gradient-to-b from-[#1A423B] via-[#1F4E46] to-[#132E29] border-y border-l border-[#2B635A] flex items-center justify-center overflow-hidden shadow-inner">
+          <div
+            className="book-spine-3d border-y border-white/15 flex items-center justify-center overflow-hidden shadow-inner"
+            style={{ backgroundColor: spinePalette.bg, color: spinePalette.text }}
+          >
             <span
-              className="text-[11px] font-serif tracking-wider text-[#F4E6C3] whitespace-nowrap px-3"
+              className="text-[11px] font-serif tracking-wider whitespace-nowrap px-3 opacity-95"
               style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
             >
               {book.title} · {book.authorName}
             </span>
           </div>
 
-          {/* 3D Right Cream Page Stack */}
-          <div className="book-edge-right-3d rounded-r-sm" />
+          {/* 3D Ribbed Cream Page Edges (Right, Top, Bottom) */}
+          <div className="book-edge-right-3d" style={{ borderColor: spinePalette.bg }} />
+          <div className="book-edge-top-3d" style={{ borderColor: spinePalette.bg }} />
+          <div className="book-edge-bottom-3d" style={{ borderColor: spinePalette.bg }} />
 
           {/* Back Jacket Face */}
-          <div className="book-face-back absolute inset-0 rounded-l-xl rounded-r-[4px] overflow-hidden bg-[#152B26] text-[#F8F6F1] border border-[#28473F] p-6 sm:p-7 flex flex-col justify-between shadow-xl">
+          <div className="book-face-back absolute inset-0 rounded-l-[4px] rounded-r-none overflow-hidden bg-[#152B26] text-[#F8F6F1] border border-[#28473F] p-6 sm:p-7 flex flex-col justify-between shadow-xl">
             <div className="space-y-3">
               <div className="flex items-center justify-between border-b border-white/15 pb-3">
                 <span className="text-[10px] uppercase tracking-[0.2em] text-[#D7C39A] font-medium">
@@ -129,13 +183,24 @@ export const BookCover3DInspector: React.FC<BookCover3DInspectorProps> = ({ book
         </div>
       </div>
 
+      {/* Drag Hint & Angle Telemetry */}
+      <div className="max-w-sm mx-auto flex items-center justify-between text-[11px] text-[#787268] px-1">
+        <span className="inline-flex items-center gap-1.5">
+          <Move className="w-3.5 h-3.5 text-[#B48A3E]" />
+          <span>Drag cover to orbit 360°</span>
+        </span>
+        <span className="font-mono tabular-nums">
+          {orbit.yaw}° / {orbit.pitch}°
+        </span>
+      </div>
+
       {/* Tactile 3D Inspection Switcher */}
-      <div className="max-w-sm mx-auto grid grid-cols-3 gap-1.5 bg-[#EFECE5] p-1 rounded-xl border border-[#E2DDD3]">
+      <div className="max-w-sm mx-auto grid grid-cols-4 gap-1.5 bg-[#EFECE5] p-1 rounded-xl border border-[#E2DDD3]">
         <button
           type="button"
-          onClick={() => setView('front')}
-          className={`min-h-[38px] px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
-            view === 'front'
+          onClick={() => selectPreset('front')}
+          className={`min-h-[38px] px-2 py-1.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1 transition-all whitespace-nowrap cursor-pointer ${
+            preset === 'front' && !autoSpin
               ? 'bg-white text-[#1A1917] shadow-sm'
               : 'text-[#6A655D] hover:text-[#1A1917]'
           }`}
@@ -145,27 +210,39 @@ export const BookCover3DInspector: React.FC<BookCover3DInspectorProps> = ({ book
         </button>
         <button
           type="button"
-          onClick={() => setView('angle')}
-          className={`min-h-[38px] px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
-            view === 'angle'
+          onClick={() => selectPreset('angle')}
+          className={`min-h-[38px] px-2 py-1.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1 transition-all whitespace-nowrap cursor-pointer ${
+            preset === 'angle' && !autoSpin
               ? 'bg-white text-[#1A1917] shadow-sm'
               : 'text-[#6A655D] hover:text-[#1A1917]'
           }`}
         >
           <Layers className="w-3.5 h-3.5" />
-          <span>3D Spine</span>
+          <span>Spine</span>
         </button>
         <button
           type="button"
-          onClick={() => setView('back')}
-          className={`min-h-[38px] px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
-            view === 'back'
+          onClick={() => selectPreset('back')}
+          className={`min-h-[38px] px-2 py-1.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1 transition-all whitespace-nowrap cursor-pointer ${
+            preset === 'back' && !autoSpin
               ? 'bg-white text-[#1A1917] shadow-sm'
               : 'text-[#6A655D] hover:text-[#1A1917]'
           }`}
         >
+          <span>Back</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setAutoSpin((s) => !s)}
+          aria-pressed={autoSpin}
+          className={`min-h-[38px] px-2 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1 transition-all whitespace-nowrap cursor-pointer ${
+            autoSpin
+              ? 'bg-[#1F4E46] text-white shadow-sm'
+              : 'text-[#6A655D] hover:text-[#1A1917]'
+          }`}
+        >
           <RotateCw className="w-3.5 h-3.5" />
-          <span>Back Jacket</span>
+          <span>Spin</span>
         </button>
       </div>
     </div>

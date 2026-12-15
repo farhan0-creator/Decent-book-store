@@ -10,11 +10,17 @@ interface CodOrderModalProps {
   book: Book | null;
   open: boolean;
   onClose: () => void;
+  initialQuantity?: number;
 }
 
-export const CodOrderModal: React.FC<CodOrderModalProps> = ({ book, open, onClose }) => {
+export const CodOrderModal: React.FC<CodOrderModalProps> = ({
+  book,
+  open,
+  onClose,
+  initialQuantity = 1,
+}) => {
   const { user } = useAuth();
-  const [quantity, setQuantity] = useState(1);
+  const [quantity, setQuantity] = useState(initialQuantity);
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -31,13 +37,13 @@ export const CodOrderModal: React.FC<CodOrderModalProps> = ({ book, open, onClos
     if (open) {
       setError('');
       setPlacedOrder(null);
-      setQuantity(1);
+      setQuantity(Math.max(1, Math.min(10, initialQuantity || 1)));
       if (user) {
         setCustomerName((prev) => prev || user.fullName || '');
         setCustomerEmail((prev) => prev || user.email || '');
       }
     }
-  }, [open, user, book?.id]);
+  }, [open, user, book?.id, initialQuantity]);
 
   useEffect(() => {
     if (!open) return;

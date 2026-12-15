@@ -493,7 +493,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <ul className="space-y-2 text-sm text-[#4A463F]">
                 <li><Link to="/discover" className="hover:text-[#1A1917]">Discover Books</Link></li>
                 <li><Link to="/categories" className="hover:text-[#1A1917]">Categories</Link></li>
-                <li><Link to="/studio" className="hover:text-[#1A1917]">Interactive Studio</Link></li>
+                <li><Link to="/studio" className="hover:text-[#1A1917]">Interactive Spine Shelf</Link></li>
                 <li><Link to="/authors" className="hover:text-[#1A1917]">Authors</Link></li>
                 <li><Link to="/collections" className="hover:text-[#1A1917]">Curated Collections</Link></li>
                 <li><Link to="/recommendations" className="hover:text-[#1A1917]">Recommendations</Link></li>

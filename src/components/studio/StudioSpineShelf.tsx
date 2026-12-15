@@ -14,7 +14,6 @@ import { ProtectedImage } from '../ProtectedImage';
 interface StudioSpineShelfProps {
   books: Book[];
   selectedBookId: number;
-  onInspectInWorkbench: (book: Book) => void;
   onBuyCod: (book: Book) => void;
 }
 
@@ -44,7 +43,6 @@ const LAMP_STYLES: Record<
 export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
   books,
   selectedBookId,
-  onInspectInWorkbench,
   onBuyCod,
 }) => {
   const { addToBag, isInBag } = useBag();
@@ -95,7 +93,7 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
                 setBoardFilter(item.slug);
                 setShuffleSeed(0);
               }}
-              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 boardFilter === item.slug
                   ? 'bg-[#1F4E46] text-white'
                   : 'bg-[#F8F6F1] text-[#4A463F] hover:text-[#1A1917]'
@@ -112,7 +110,7 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
             onClick={() =>
               setLampMood((m) => (m === 'amber' ? 'brass' : m === 'brass' ? 'moonlight' : 'amber'))
             }
-            className="min-h-[36px] px-3 rounded-lg border border-[#E2DDD3] bg-[#F8F6F1] hover:border-[#B48A3E] text-xs font-medium text-[#1A1917] inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="min-h-[36px] px-3 rounded-lg border border-[#E2DDD3] bg-[#F8F6F1] hover:border-[#B48A3E] text-xs font-medium text-[#1A1917] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
             <Lamp className="w-3.5 h-3.5 text-[#B48A3E]" />
             <span>{lampCfg.label}</span>
@@ -140,7 +138,7 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
           <button
             type="button"
             onClick={() => setShuffleSeed((s) => s + 1)}
-            className="min-h-[36px] px-3 rounded-lg border border-[#E2DDD3] bg-white hover:border-[#1F4E46] text-xs font-medium text-[#1A1917] inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="min-h-[36px] px-3 rounded-lg border border-[#E2DDD3] bg-white hover:border-[#1F4E46] text-xs font-medium text-[#1A1917] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
             <Shuffle className="w-3.5 h-3.5 text-[#1F4E46]" />
             <span>Shuffle</span>
@@ -167,17 +165,17 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
         <div className="relative z-10 px-4 sm:px-8 pt-4 pb-6">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <p className="text-xs uppercase tracking-[0.18em] text-[#E5C687] font-medium">
-              Walnut Cabinet Shelf · Click to pull a book · Open to buy with live flip
+              Walnut Cabinet Shelf · Click a spine to pull · Click again to open
             </p>
             <span className="text-[11px] text-[#C7BFAE]">
-              Tip: Click a pulled spine again (or Open &amp; Buy) to open its buying section
+              Tip: Click a pulled spine again to open its buying page
             </span>
           </div>
 
-          {/* 3D Perspective Shelf Row */}
+          {/* 3D Perspective Shelf Row (Solid 6-Face Volumes) */}
           <div className="relative">
             <div
-              className="flex items-end gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pt-7 pb-0 px-3 sm:px-5 min-h-[270px]"
+              className="flex items-end gap-2 sm:gap-2.5 overflow-x-auto no-scrollbar pt-8 pb-0 px-3 sm:px-5 min-h-[275px]"
               style={{ perspective: '1300px' }}
             >
               {/* Left Brushed Brass Bookend */}
@@ -194,11 +192,11 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
                 const isElevated = isPulled || isHovered;
                 const isDimmed = activeFocusId !== null && activeFocusId !== book.id;
 
-                const rotateDeg = isElevated ? (isPulled ? -3 : -1) : spec.leanDeg;
+                const rotateDeg = isElevated ? (isPulled ? -2 : -1) : spec.leanDeg;
                 const transformStr = isPulled
-                  ? `translateY(-24px) translateZ(38px) rotateX(-7deg) rotateY(-18deg) rotateZ(${rotateDeg}deg) scale(1.05)`
+                  ? `translateY(-22px) translateZ(34px) rotateX(-6deg) rotateY(-20deg) rotateZ(${rotateDeg}deg) scale(1.04)`
                   : isHovered
-                  ? `translateY(-14px) translateZ(20px) rotateX(-4deg) rotateY(-10deg) rotateZ(${rotateDeg}deg) scale(1.03)`
+                  ? `translateY(-12px) translateZ(18px) rotateX(-3deg) rotateY(-12deg) rotateZ(${rotateDeg}deg) scale(1.02)`
                   : `translateY(0px) translateZ(0px) rotateZ(${rotateDeg}deg)`;
 
                 return (
@@ -227,43 +225,74 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
                       isElevated ? 'z-30' : 'z-10'
                     } ${isDimmed ? 'opacity-80 brightness-90' : 'opacity-100'}`}
                   >
-                    {/* Top Visible Ribbed Cream Page Block Edge + Headband + Brass Ribbon on Pulled Book */}
+                    {/* Solid Top Ribbed Page Block (Flush z = -18px..+18px) */}
                     <div
                       aria-hidden="true"
-                      className="absolute -top-2.5 left-[3px] right-[3px] h-3 rounded-t-[2px] paper-block-ribbed border-t border-x border-[#D5CCB8] shadow-inner"
+                      className="absolute inset-x-0 -top-[18px] h-[36px] paper-block-ribbed"
                       style={{
-                        transform: 'rotateX(58deg)',
-                        transformOrigin: 'bottom center',
+                        transformOrigin: 'center center',
+                        transform: 'rotateX(90deg)',
+                        borderTop: `2px solid ${palette.bg}`,
+                        borderBottom: `2px solid ${palette.bg}`,
                         backgroundColor: spec.paperEdgeColor,
                       }}
                     >
                       <span
-                        className="absolute bottom-0 inset-x-1 h-[3px] rounded-t-sm"
+                        className="absolute bottom-0 inset-x-1 h-[3px]"
                         style={{ backgroundColor: spec.headbandColor }}
                       />
                     </div>
+
+                    {/* Solid Left Cover Board (Flush z = -18px..+18px) */}
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-y-0 -left-[18px] w-[36px]"
+                      style={{
+                        transformOrigin: 'center center',
+                        transform: 'rotateY(-90deg)',
+                        backgroundColor: palette.bg,
+                        filter: 'brightness(0.85)',
+                      }}
+                    />
+
+                    {/* Solid Right Side Cover & Ribbed Pages (Flush z = -18px..+18px) */}
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-y-0 -right-[18px] w-[36px] paper-block-ribbed"
+                      style={{
+                        transformOrigin: 'center center',
+                        transform: 'rotateY(90deg)',
+                        borderLeft: `2px solid ${palette.bg}`,
+                        borderRight: `2px solid ${palette.bg}`,
+                      }}
+                    />
+
+                    {/* Solid Back Spine Edge */}
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0"
+                      style={{
+                        transform: 'rotateY(180deg) translateZ(18px)',
+                        backgroundColor: palette.bg,
+                      }}
+                    />
+
                     {isPulled && (
                       <span
                         aria-hidden="true"
                         className="absolute -top-4 right-2 w-2 h-5 rounded-t-sm bg-[#B48A3E] shadow-sm z-40"
+                        style={{ transform: 'translateZ(19px)' }}
                       />
                     )}
 
-                    {/* Right Side Cover + Thick Page Edge Peek (Revealed when pulled forward) */}
+                    {/* Realistic Ribbed Hardcover Spine Face (z = +18px) */}
                     <div
-                      aria-hidden="true"
-                      className="absolute inset-y-[3px] -right-3 w-3.5 paper-block-ribbed border-y border-r border-[#CBC1AC] shadow-md transition-opacity duration-200"
                       style={{
-                        transform: 'rotateY(78deg)',
-                        transformOrigin: 'left center',
-                        opacity: isElevated ? 1 : 0.45,
+                        backgroundColor: palette.bg,
+                        color: palette.text,
+                        transform: 'translateZ(18px)',
                       }}
-                    />
-
-                    {/* Realistic Ribbed Hardcover Spine Face */}
-                    <div
-                      style={{ backgroundColor: palette.bg, color: palette.text }}
-                      className={`relative w-full h-full rounded-t-[4px] border-x border-t border-white/15 overflow-hidden flex flex-col items-center justify-between py-3 px-1.5 shadow-[4px_8px_18px_rgba(0,0,0,0.62)] ${
+                      className={`relative w-full h-full border-x border-t border-white/15 overflow-hidden flex flex-col items-center justify-between py-3 px-1.5 shadow-[4px_8px_18px_rgba(0,0,0,0.62)] ${
                         spec.textureKind === 'leather'
                           ? 'spine-texture-leather'
                           : spec.textureKind === 'buckram'
@@ -275,12 +304,10 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
                           : ''
                       }`}
                     >
-                      {/* Cylindrical Spine Lighting & Hinge Grooves */}
                       <div className="absolute inset-0 spine-cloth-curvature pointer-events-none" />
                       <div className="absolute inset-y-0 left-[5px] w-px bg-black/30 pointer-events-none" />
                       <div className="absolute inset-y-0 right-[5px] w-px bg-white/10 pointer-events-none" />
 
-                      {/* Top Stamped Foil Bands */}
                       <div className="relative z-10 w-full flex flex-col items-center gap-1 pt-0.5">
                         <span
                           className="w-4/5 h-[2px] rounded-full"
@@ -300,7 +327,6 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
                         )}
                       </div>
 
-                      {/* Vertical Foil-Stamped Title & Author */}
                       <div className="relative z-10 flex-1 flex items-center justify-center overflow-hidden py-1.5">
                         <span
                           className="font-serif text-[11px] font-semibold tracking-wider leading-tight line-clamp-1 max-h-[148px] drop-shadow-[0_1px_1px_rgba(0,0,0,0.65)]"
@@ -310,13 +336,12 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
                         </span>
                       </div>
 
-                      {/* Bottom Raised Foil Band + Price Stamp */}
                       <div className="relative z-10 w-full flex flex-col items-center gap-1.5">
                         <span
                           className="w-4/5 h-[2px] rounded-full opacity-90"
                           style={{ backgroundColor: palette.accent }}
                         />
-                        <span className="font-mono text-[9px] font-semibold tracking-tight opacity-90 tabular-nums">
+                        <span className="font-mono text-[9px] font-semibold tracking-tight opacity-95 tabular-nums">
                           ₹{book.priceInr || 399}
                         </span>
                       </div>
@@ -348,7 +373,7 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
             </div>
           </div>
 
-          {/* Pulled Book Buying & Preview Dock */}
+          {/* Pulled Book Spotlight: Image, Book Name, Price & Buy */}
           {pulledBook && (
             <div className="mt-7 bg-[#132620]/90 border border-white/15 rounded-2xl p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-center text-white shadow-xl">
               <div className="md:col-span-2 flex justify-center">
@@ -356,7 +381,7 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
                   type="button"
                   onClick={() => openBookWithTransition(pulledBook)}
                   aria-label={`Open ${pulledBook.title} book page to buy`}
-                  className="group relative w-24 aspect-[3/4] rounded-r-lg rounded-l-[3px] overflow-hidden border border-white/25 shadow-2xl bg-[#243E37] cursor-pointer transition-transform duration-300 hover:-translate-y-1 hover:rotate-[-2deg]"
+                  className="group relative w-24 sm:w-28 aspect-[3/4] rounded-r-lg rounded-l-[3px] overflow-hidden border border-white/25 shadow-2xl bg-[#243E37] cursor-pointer transition-transform duration-300 hover:-translate-y-1 hover:rotate-[-2deg]"
                 >
                   <ProtectedImage
                     src={pulledBook.coverUrl}
@@ -368,16 +393,19 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
                 </button>
               </div>
 
-              <div className="md:col-span-5 space-y-1.5 min-w-0">
+              <div className="md:col-span-5 space-y-2 min-w-0">
                 <p className="text-xs text-[#D7C39A] truncate">
                   {pulledBook.categoryName} · {pulledBook.authorName}
                 </p>
-                <h3 className="font-serif text-xl sm:text-2xl font-semibold leading-snug">
+                <h3 className="font-serif text-xl sm:text-2xl font-semibold leading-snug text-white">
                   {pulledBook.title}
                 </h3>
-                <p className="text-xs sm:text-sm text-[#D6D3CB] line-clamp-2 leading-relaxed">
-                  {pulledBook.description}
-                </p>
+                <div className="inline-flex items-baseline gap-2.5 pt-0.5">
+                  <span className="font-mono text-2xl font-bold text-[#F4E6C3] tabular-nums">
+                    ₹{pulledBook.priceInr || 399}
+                  </span>
+                  <span className="text-xs text-[#C7D3CE]">Cash on Delivery</span>
+                </div>
               </div>
 
               <div className="md:col-span-5 flex flex-wrap md:justify-end gap-2">
@@ -387,7 +415,7 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
                   className="min-h-[42px] px-4 py-2 rounded-xl bg-[#B48A3E] text-[#111916] hover:bg-[#C69C4E] text-xs font-bold inline-flex items-center gap-1.5 shadow-md whitespace-nowrap cursor-pointer"
                 >
                   <BookOpen className="w-4 h-4" />
-                  <span>Open &amp; Buy · ₹{pulledBook.priceInr || 399}</span>
+                  <span>Open &amp; Buy</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </button>
                 <button
@@ -405,13 +433,6 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
                 >
                   <Banknote className="w-3.5 h-3.5 text-[#1F4E46]" />
                   <span>Quick COD</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onInspectInWorkbench(pulledBook)}
-                  className="min-h-[42px] px-3 py-2 rounded-xl border border-white/15 bg-transparent hover:bg-white/10 text-xs font-medium text-[#D7C39A] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
-                >
-                  <span>3D Workbench</span>
                 </button>
               </div>
             </div>

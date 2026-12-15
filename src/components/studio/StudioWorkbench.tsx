@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -8,7 +8,8 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Pause,
+  Highlighter,
+  Move,
   Play,
   RotateCw,
   ShoppingBag,
@@ -18,7 +19,8 @@ import {
   Sun,
 } from 'lucide-react';
 import type { Book } from '../../types';
-import { buildBookSpreadPages } from '../../utils/studioLogic';
+import { computeDragOrbitAngles } from '../../utils/interactiveShowcase';
+import { buildBookSpreadPages, getSpinePalette } from '../../utils/studioLogic';
 import { useAuth } from '../../context/AuthContext';
 import { useBag } from '../../context/BagContext';
 import { ProtectedImage } from '../ProtectedImage';
@@ -103,6 +105,8 @@ export const StudioWorkbench: React.FC<StudioWorkbenchProps> = ({
   const [pitch, setPitch] = useState(5);
   const [zoom, setZoom] = useState(100);
   const [autoOrbit, setAutoOrbit] = useState(false);
+  const [isDragging3D, setIsDragging3D] = useState(false);
+  const lastDragPosRef = useRef<{ x: number; y: number } | null>(null);
   const [lighting, setLighting] = useState<LightingMood>('emerald');
   const [bookSearch, setBookSearch] = useState('');
 
@@ -125,6 +129,7 @@ export const StudioWorkbench: React.FC<StudioWorkbenchProps> = ({
   const [noteStatus, setNoteStatus] = useState('');
 
   const spreadPages = useMemo(() => buildBookSpreadPages(selectedBook), [selectedBook]);
+  const spinePalette = useMemo(() => getSpinePalette(selectedBook), [selectedBook]);
 
   useEffect(() => {
     setSpreadIndex(0);
@@ -197,6 +202,24 @@ export const StudioWorkbench: React.FC<StudioWorkbenchProps> = ({
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
     setIsSpeaking(true);
+  };
+
+  const handleClipToNote = async (heading: string, excerpt: string) => {
+    const snippet = `[${heading}] ${excerpt.slice(0, 140)}${excerpt.length > 140 ? '…' : ''}`;
+    const existing = notesMap[selectedBook.id] || '';
+    const updatedText = existing ? `${existing}\n\n${snippet}` : snippet;
+    const nextMap = { ...notesMap, [selectedBook.id]: updatedText };
+    setNotesMap(nextMap);
+    try {
+      window.localStorage.setItem(NOTE_STORAGE_KEY, JSON.stringify(nextMap));
+      if (user) {
+        await updateSavedNote(selectedBook.id, 'saved', updatedText);
+      }
+      setNoteStatus('Excerpt clipped to your Personal Study Note.');
+      window.setTimeout(() => setNoteStatus(''), 2500);
+    } catch {
+      setNoteStatus('Excerpt saved locally.');
+    }
   };
 
   const leftPage = spreadPages[spreadIndex * 2];
@@ -560,7 +583,36 @@ export const StudioWorkbench: React.FC<StudioWorkbenchProps> = ({
         {/* Main Stage Surface */}
         {mode === '3d' ? (
           <div
-            className={`relative rounded-2xl border border-[#E2DDD3] p-6 sm:p-10 min-h-[460px] flex flex-col justify-between overflow-hidden ${lightCfg.stageClass}`}
+            onPointerDown={(e) => {
+              if ((e.target as HTMLElement).closest('a')) return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              lastDragPosRef.current = { x: e.clientX, y: e.clientY };
+              setIsDragging3D(true);
+              setAutoOrbit(false);
+            }}
+            onPointerMove={(e) => {
+              if (!isDragging3D || !lastDragPosRef.current) return;
+              const dx = e.clientX - lastDragPosRef.current.x;
+              const dy = e.clientY - lastDragPosRef.current.y;
+              lastDragPosRef.current = { x: e.clientX, y: e.clientY };
+              const next = computeDragOrbitAngles({ yaw, pitch }, dx, dy, 0.55);
+              setYaw(next.yaw);
+              setPitch(next.pitch);
+            }}
+            onPointerUp={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+              lastDragPosRef.current = null;
+              setIsDragging3D(false);
+            }}
+            onPointerCancel={() => {
+              lastDragPosRef.current = null;
+              setIsDragging3D(false);
+            }}
+            className={`relative rounded-2xl border border-[#E2DDD3] p-6 sm:p-8 min-h-[500px] flex flex-col justify-between overflow-hidden select-none touch-none ${lightCfg.stageClass} ${
+              isDragging3D ? 'cursor-grabbing' : 'cursor-grab'
+            }`}
           >
             <div
               className="absolute inset-0 pointer-events-none"
@@ -568,20 +620,23 @@ export const StudioWorkbench: React.FC<StudioWorkbenchProps> = ({
                 background: `radial-gradient(circle at 50% 42%, ${lightCfg.glowColor} 0%, transparent 65%)`,
               }}
             />
-            <div className="relative z-10 flex items-center justify-between text-xs opacity-80">
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 text-xs opacity-85">
               <span>{selectedBook.categoryName} · {selectedBook.authorName}</span>
-              <span className="font-mono">Drag sliders or click book to rotate</span>
+              <span className="font-mono inline-flex items-center gap-1.5">
+                <Move className="w-3.5 h-3.5 text-[#D7C39A]" />
+                <span>Drag book to orbit 360°</span>
+              </span>
             </div>
 
-            <div className="relative z-10 my-auto py-8 flex flex-col items-center justify-center">
-              <div className="book-stage-3d w-[220px] sm:w-[250px]">
-                <button
-                  type="button"
-                  aria-label={`Rotate 3D view of ${selectedBook.title}`}
-                  onClick={() => setYaw((prev) => (prev === 0 ? 36 : prev === 36 ? 180 : 0))}
-                  className="book-flip-inner aspect-[3/4] w-full cursor-pointer block text-left focus-visible:outline-none"
+            <div className="relative z-10 my-auto py-10 flex flex-col items-center justify-center">
+              <div className="book-stage-3d w-[205px] sm:w-[232px]">
+                <div
+                  role="img"
+                  aria-label={`3D hardcover edition of ${selectedBook.title}`}
+                  className="book-flip-inner aspect-[3/4] w-full text-left"
                   style={{
                     transform: `scale(${zoom / 100}) rotateX(${pitch}deg) rotateY(${yaw}deg)`,
+                    transition: isDragging3D || autoOrbit ? 'none' : undefined,
                   }}
                 >
                   {/* Front Cover */}
@@ -591,25 +646,28 @@ export const StudioWorkbench: React.FC<StudioWorkbenchProps> = ({
                       alt={`${selectedBook.title} 3D front cover`}
                       fallbackTitle={selectedBook.title}
                       eager
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover pointer-events-none"
                     />
                     <div className="absolute inset-0 pointer-events-none book-spine-sheen" />
                   </div>
 
-                  {/* Spine */}
+                  {/* Dynamic Spine */}
                   <div
-                    className={`book-spine-3d bg-gradient-to-b ${lightCfg.spineTone} border-y border-l border-white/15 flex items-center justify-center overflow-hidden`}
+                    className="book-spine-3d border-y border-l border-white/15 flex items-center justify-center overflow-hidden shadow-inner"
+                    style={{ backgroundColor: spinePalette.bg, color: spinePalette.text }}
                   >
                     <span
-                      className="text-[11px] font-serif tracking-wider text-[#F4E6C3] whitespace-nowrap px-3"
+                      className="text-[11px] font-serif tracking-wider whitespace-nowrap px-3 opacity-95"
                       style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
                     >
                       {selectedBook.title} · {selectedBook.authorName}
                     </span>
                   </div>
 
-                  {/* Right Page Edge */}
+                  {/* Right, Top & Bottom Ribbed Page Edges */}
                   <div className="book-edge-right-3d rounded-r-sm" />
+                  <div className="book-edge-top-3d rounded-t-sm" />
+                  <div className="book-edge-bottom-3d rounded-b-sm" />
 
                   {/* Back Cover */}
                   <div className="book-face-back absolute inset-0 rounded-l-xl rounded-r-[4px] bg-[#152B26] text-[#F8F6F1] border border-white/15 p-5 flex flex-col justify-between shadow-2xl">
@@ -629,11 +687,11 @@ export const StudioWorkbench: React.FC<StudioWorkbenchProps> = ({
                       <span className="font-mono font-semibold">₹{selectedBook.priceInr || 399}</span>
                     </div>
                   </div>
-                </button>
+                </div>
               </div>
               <div
                 aria-hidden="true"
-                className="mt-6 w-44 h-4 rounded-full bg-black/35 blur-md pointer-events-none"
+                className="mt-7 w-44 h-4 rounded-full bg-black/35 blur-md pointer-events-none"
               />
             </div>
 
@@ -696,21 +754,31 @@ export const StudioWorkbench: React.FC<StudioWorkbenchProps> = ({
               )}
             </div>
 
-            <div className="pt-4 border-t border-current/10 flex items-center justify-between gap-3">
+            <div className="pt-4 border-t border-current/10 flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
                 disabled={spreadIndex === 0}
                 onClick={() => setSpreadIndex((i) => Math.max(0, i - 1))}
-                className="min-h-[40px] px-4 py-2 rounded-xl border border-current/20 text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1.5"
+                className="min-h-[40px] px-4 py-2 rounded-xl border border-current/20 text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
                 <span>Previous Spread</span>
               </button>
+              {leftPage && (
+                <button
+                  type="button"
+                  onClick={() => handleClipToNote(leftPage.heading, leftPage.body)}
+                  className="min-h-[40px] px-3.5 py-2 rounded-xl border border-current/25 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-black/5 cursor-pointer"
+                >
+                  <Highlighter className="w-3.5 h-3.5 text-[#B48A3E]" />
+                  <span>Clip Page to Note</span>
+                </button>
+              )}
               <button
                 type="button"
                 disabled={spreadIndex >= totalSpreads - 1}
                 onClick={() => setSpreadIndex((i) => Math.min(totalSpreads - 1, i + 1))}
-                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#1F4E46] text-white text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1.5"
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#1F4E46] text-white text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <span>Turn Page</span>
                 <ChevronRight className="w-4 h-4" />
