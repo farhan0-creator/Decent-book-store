@@ -8,6 +8,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { Author, Book, Category, Collection, SiteSettings } from '../types';
+import { BRAND_GEO_FAQS, BRAND_IDENTITY, DISCOVERY_GUIDES } from '../data/brandKnowledge';
 import { apiFetch } from '../utils/api';
 import { applySeo } from '../utils/seo';
 import { computeRecommendations, isValidEmail } from '../utils/discovery';
@@ -44,37 +45,21 @@ export const HomePage: React.FC = () => {
 
   useEffect(() => {
     applySeo({
-      title: 'Decent Book Store — Discover Books Worth Knowing',
-      description: 'Explore books across genres, discover remarkable authors, and build personal reading collections.',
+      title: BRAND_IDENTITY.homeSeoTitle,
+      description: BRAND_IDENTITY.homeSeoDescription,
       canonicalPath: '/',
-      schema: [
-        {
-          '@context': 'https://schema.org',
-          '@type': 'BookStore',
-          name: 'Decent Book Store',
-          url: window.location.origin,
-          telephone: '+91-8688251268',
-          address: {
-            '@type': 'PostalAddress',
-            streetAddress: '17-2-893, Milad Rd, Phool Bagh, Parinda, Madannapet Colony',
-            addressLocality: 'Hyderabad',
-            addressRegion: 'Telangana',
-            postalCode: '500023',
-            addressCountry: 'IN',
+      ogImage: BRAND_IDENTITY.defaultOgImage,
+      schema: {
+        '@type': 'FAQPage',
+        mainEntity: BRAND_GEO_FAQS.map((item) => ({
+          '@type': 'Question',
+          name: item.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: item.answer,
           },
-        },
-        {
-          '@context': 'https://schema.org',
-          '@type': 'WebSite',
-          name: 'Decent Book Store',
-          url: window.location.origin,
-          potentialAction: {
-            '@type': 'SearchAction',
-            target: `${window.location.origin}/discover?q={search_term_string}`,
-            'query-input': 'required name=search_term_string',
-          },
-        },
-      ],
+        })),
+      },
     });
 
     let mounted = true;
@@ -239,7 +224,7 @@ export const HomePage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-9 items-center">
             <div className="lg:col-span-5 flex flex-col justify-center">
               <p className="text-xs font-medium tracking-[0.18em] uppercase text-[#1F4E46] mb-3">
-                Hyderabad&apos;s Curated Book Library
+                Decent Book Store · Hyderabad&apos;s Curated Library
               </p>
               <h1 className="font-serif text-4xl sm:text-5xl lg:text-[3.35rem] font-semibold tracking-tight leading-[1.07] text-[#1A1917]">
                 {settings.heroHeadline}
@@ -558,6 +543,68 @@ export const HomePage: React.FC = () => {
           </div>
         </section>
       )}
+
+      {/* 6. Editorial Brand Entity Overview, Reading Guides & GEO FAQs */}
+      <section aria-labelledby="decent-brand-overview" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-5 space-y-4">
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-[#1F4E46]">
+              Official Book Discovery Destination
+            </p>
+            <h2 id="decent-brand-overview" className="font-serif text-2xl sm:text-3xl font-semibold text-[#1A1917] leading-tight">
+              Why Readers Explore Books on Decent Book Store
+            </h2>
+            <p className="text-sm sm:text-base text-[#4A463F] leading-relaxed">
+              {BRAND_IDENTITY.officialDescription} Browse curated shelves across literature, psychology, philosophy, 10th TG SSC, CBSE, NCERT, and NEET editions, inspect covers and prices calmly, and order via Cash on Delivery.
+            </p>
+            <div className="pt-2 space-y-2.5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#787268]">
+                Featured Reading Guides
+              </p>
+              <ul className="space-y-2 text-sm">
+                {DISCOVERY_GUIDES.slice(0, 3).map((guide) => (
+                  <li key={guide.slug}>
+                    <Link
+                      to={`/guides/${guide.slug}`}
+                      className="text-[#1F4E46] font-medium hover:underline inline-flex items-center gap-1.5"
+                    >
+                      <span>{guide.title}</span>
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <div className="pt-2 flex flex-wrap gap-3 text-xs font-semibold">
+                <Link to="/guides" className="text-[#1A1917] underline decoration-[#CFC8BA] underline-offset-4 hover:text-[#1F4E46]">
+                  All Reading Guides
+                </Link>
+                <Link to="/about" className="text-[#1A1917] underline decoration-[#CFC8BA] underline-offset-4 hover:text-[#1F4E46]">
+                  About Decent Book Store
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 bg-white border border-[#E2DDD3] rounded-2xl p-6 sm:p-7 space-y-4">
+            <h3 className="font-serif text-xl font-semibold text-[#1A1917]">
+              Frequently Asked Questions
+            </h3>
+            <div className="divide-y divide-[#EFECE5]">
+              {BRAND_GEO_FAQS.map((item, idx) => (
+                <details key={item.question} open={idx === 0} className="group py-3.5 first:pt-1 last:pb-1">
+                  <summary className="cursor-pointer text-sm font-semibold text-[#1A1917] list-none flex items-center justify-between gap-3">
+                    <span>{item.question}</span>
+                    <span className="text-[#787268] group-open:rotate-45 transition-transform shrink-0">+</span>
+                  </summary>
+                  <p className="mt-2 text-xs sm:text-sm text-[#4A463F] leading-relaxed">
+                    {item.answer}
+                  </p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Newsletter Dispatches */}
       {settings.showNewsletterSection && (

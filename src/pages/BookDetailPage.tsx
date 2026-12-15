@@ -17,8 +17,9 @@ import {
   Truck,
 } from 'lucide-react';
 import type { Author, Book } from '../types';
+import { BRAND_IDENTITY } from '../data/brandKnowledge';
 import { apiFetch } from '../utils/api';
-import { applySeo } from '../utils/seo';
+import { applySeo, buildBreadcrumbSchemaNode, resolveAbsoluteUrl } from '../utils/seo';
 import { computeBuyingSummary } from '../utils/interactiveShowcase';
 import { buildBookSpreadPages } from '../utils/studioLogic';
 import { useAuth } from '../context/AuthContext';
@@ -74,48 +75,55 @@ export const BookDetailPage: React.FC = () => {
         setLoading(false);
         recordRecentBook(res.book);
 
+        const origin = window.location.origin;
+        const canonicalPath = `/books/${res.book.slug}`;
+        const bookUrl = resolveAbsoluteUrl(origin, canonicalPath);
+        const bookInStock =
+          res.book.isInStock !== false && (res.book.stockCount === undefined || res.book.stockCount > 0);
+
         applySeo({
           title: `${res.book.title} by ${res.book.authorName}`,
           description: res.book.description,
-          canonicalPath: `/books/${res.book.slug}`,
+          canonicalPath,
           ogType: 'book',
           ogImage: res.book.coverUrl,
           schema: [
             {
-              '@context': 'https://schema.org',
-              '@type': 'Book',
+              '@type': ['Book', 'Product'],
+              '@id': `${bookUrl}#book`,
               name: res.book.title,
-              url: `${window.location.origin}/books/${res.book.slug}`,
-              image: res.book.coverUrl.startsWith('http')
-                ? res.book.coverUrl
-                : `${window.location.origin}${res.book.coverUrl}`,
+              url: bookUrl,
+              image: resolveAbsoluteUrl(origin, res.book.coverUrl || BRAND_IDENTITY.defaultOgImage),
+              bookFormat: 'https://schema.org/Hardcover',
               author: {
                 '@type': 'Person',
                 name: res.book.authorName,
+                url: resolveAbsoluteUrl(origin, `/authors/${res.book.authorSlug}`),
               },
               genre: res.book.categoryName,
               description: res.book.description,
-              publisher: res.book.publisher || 'Decent Book Store',
+              publisher: {
+                '@type': 'Organization',
+                name: res.book.publisher || BRAND_IDENTITY.name,
+              },
+              brand: { '@id': `${origin}/#organization` },
               offers: {
                 '@type': 'Offer',
                 priceCurrency: 'INR',
                 price: res.book.priceInr || 399,
-                availability:
-                  res.book.isInStock !== false && (res.book.stockCount === undefined || res.book.stockCount > 0)
-                    ? 'https://schema.org/InStock'
-                    : 'https://schema.org/OutOfStock',
-                url: `${window.location.origin}/books/${res.book.slug}`,
+                availability: bookInStock
+                  ? 'https://schema.org/InStock'
+                  : 'https://schema.org/OutOfStock',
+                itemCondition: 'https://schema.org/NewCondition',
+                url: bookUrl,
+                seller: { '@id': `${origin}/#organization` },
               },
             },
-            {
-              '@context': 'https://schema.org',
-              '@type': 'BreadcrumbList',
-              itemListElement: [
-                { '@type': 'ListItem', position: 1, name: 'Home', item: window.location.origin },
-                { '@type': 'ListItem', position: 2, name: 'Discover', item: `${window.location.origin}/discover` },
-                { '@type': 'ListItem', position: 3, name: res.book.title, item: window.location.href },
-              ],
-            },
+            buildBreadcrumbSchemaNode(origin, [
+              { name: 'Home', path: '/' },
+              { name: res.book.categoryName, path: `/categories/${res.book.categorySlug}` },
+              { name: res.book.title, path: canonicalPath },
+            ]),
           ],
         });
       })
@@ -512,6 +520,10 @@ export const BookDetailPage: React.FC = () => {
                   {book.publicationInfo || 'Editorial discovery catalog entry.'}
                   {book.publisher ? ` · Publisher: ${book.publisher}` : ''}
                 </span>
+                <span className="mx-1.5">·</span>
+                <Link to="/shipping-and-cod-policy" className="text-[#1F4E46] font-medium hover:underline">
+                  Cash on Delivery &amp; Return Policy
+                </Link>
               </div>
             </div>
           </div>

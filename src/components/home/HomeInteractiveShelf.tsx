@@ -56,7 +56,7 @@ export const HomeInteractiveShelf: React.FC<HomeInteractiveShelfProps> = ({
   if (books.length === 0) return null;
 
   return (
-    <section className="border-b border-[#E2DDD3] bg-white py-9 sm:py-11">
+    <section className="border-b border-[#E2DDD3] bg-[#F8F6F1] py-9 sm:py-11">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header + View Switcher */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
@@ -74,7 +74,7 @@ export const HomeInteractiveShelf: React.FC<HomeInteractiveShelfProps> = ({
             <div
               role="group"
               aria-label="Shelf display mode"
-              className="inline-flex items-center p-1 rounded-xl bg-[#F8F6F1] border border-[#E2DDD3]"
+              className="inline-flex items-center p-1 rounded-xl bg-white border border-[#E2DDD3]"
             >
               <button
                 type="button"
@@ -129,7 +129,7 @@ export const HomeInteractiveShelf: React.FC<HomeInteractiveShelfProps> = ({
                 className={`relative min-h-[38px] px-4 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
                     ? 'border-[#1F4E46] text-white'
-                    : 'bg-[#F8F6F1] border-[#E2DDD3] text-[#4A463F] hover:border-[#1A1917] hover:text-[#1A1917]'
+                    : 'bg-white border-[#E2DDD3] text-[#4A463F] hover:border-[#1A1917] hover:text-[#1A1917]'
                 }`}
               >
                 {isActive && (

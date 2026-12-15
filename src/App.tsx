@@ -33,6 +33,11 @@ const AdminLoginPage = lazy(() =>
 const AdminDashboardPage = lazy(() =>
   import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
 );
+const GuidesPage = lazy(() => import('./pages/GuidesPage').then((m) => ({ default: m.GuidesPage })));
+const GuideDetailPage = lazy(() =>
+  import('./pages/GuideDetailPage').then((m) => ({ default: m.GuideDetailPage }))
+);
+const PolicyPage = lazy(() => import('./pages/PolicyPage').then((m) => ({ default: m.PolicyPage })));
 
 const RouteFallback: React.FC = () => (
   <div className="min-h-[60vh] flex items-center justify-center text-sm text-[#4A463F]">
@@ -177,6 +182,46 @@ export default function App() {
                     element={
                       <Layout>
                         <ContactPage />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/guides"
+                    element={
+                      <Layout>
+                        <GuidesPage />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/guides/:slug"
+                    element={
+                      <Layout>
+                        <GuideDetailPage />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/privacy-policy"
+                    element={
+                      <Layout>
+                        <PolicyPage kind="privacy" />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/terms"
+                    element={
+                      <Layout>
+                        <PolicyPage kind="terms" />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/shipping-and-cod-policy"
+                    element={
+                      <Layout>
+                        <PolicyPage kind="shipping-cod" />
                       </Layout>
                     }
                   />

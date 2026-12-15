@@ -1,14 +1,30 @@
 import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
-import { applySeo } from '../utils/seo';
+import { BRAND_GEO_FAQS, BRAND_IDENTITY } from '../data/brandKnowledge';
+import { applySeo, buildBreadcrumbSchemaNode } from '../utils/seo';
 
 export const AboutPage: React.FC = () => {
   useEffect(() => {
+    const origin = window.location.origin;
     applySeo({
-      title: 'About Us — Our Approach to Book Discovery',
-      description: 'Learn what Decent Book Store is, why it exists, and our curatorial philosophy for book discovery.',
+      title: 'About Decent Book Store — Our Approach to Book Discovery',
+      description: BRAND_IDENTITY.officialDescription,
       canonicalPath: '/about',
+      schema: [
+        {
+          '@type': 'FAQPage',
+          mainEntity: BRAND_GEO_FAQS.map((item) => ({
+            '@type': 'Question',
+            name: item.question,
+            acceptedAnswer: { '@type': 'Answer', text: item.answer },
+          })),
+        },
+        buildBreadcrumbSchemaNode(origin, [
+          { name: 'Home', path: '/' },
+          { name: 'About', path: '/about' },
+        ]),
+      ],
     });
   }, []);
 
@@ -55,6 +71,17 @@ export const AboutPage: React.FC = () => {
             </p>
           </div>
         </section>
+        <section className="pt-6 border-t border-[#E2DDD3]">
+          <h2 className="font-serif text-2xl font-semibold text-[#1A1917]">Common Questions About Decent Book Store</h2>
+          <div className="mt-4 space-y-4">
+            {BRAND_GEO_FAQS.map((item) => (
+              <div key={item.question} className="bg-white border border-[#E2DDD3] rounded-xl p-4 sm:p-5">
+                <h3 className="font-serif text-lg font-semibold text-[#1A1917]">{item.question}</h3>
+                <p className="mt-1.5 text-sm text-[#4A463F] leading-relaxed">{item.answer}</p>
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
 
       <div className="mt-12 pt-8 border-t border-[#E2DDD3] flex flex-wrap gap-3">
@@ -64,6 +91,18 @@ export const AboutPage: React.FC = () => {
         >
           <span>Explore the Catalog</span>
           <ArrowRight className="w-4 h-4" />
+        </Link>
+        <Link
+          to="/guides"
+          className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[#CFC8BA] bg-white text-[#1A1917] text-sm font-medium inline-flex items-center"
+        >
+          Reading Guides
+        </Link>
+        <Link
+          to="/shipping-and-cod-policy"
+          className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[#CFC8BA] bg-white text-[#1A1917] text-sm font-medium inline-flex items-center"
+        >
+          Shipping &amp; COD Policy
         </Link>
         <Link
           to="/contact"

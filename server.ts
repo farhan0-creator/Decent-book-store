@@ -11,6 +11,27 @@ import { publicRouter } from './server/routes/publicRoutes.ts';
 import { userRouter } from './server/routes/userRoutes.ts';
 import { adminRouter } from './server/routes/adminRoutes.ts';
 import { escapeXml, securityHeadersMiddleware, verifyOriginForCookieMutations } from './server/security.ts';
+import { injectSeoIntoHtml, resolveRequestOrigin, resolveSeoSnapshot } from './server/seo.ts';
+import { DISCOVERY_GUIDES } from './src/data/brandKnowledge.ts';
+
+function isHtmlPageRequest(req: Request): boolean {
+  if (req.method !== 'GET') return false;
+  const reqPath = req.path || '/';
+  if (
+    reqPath.startsWith('/api') ||
+    reqPath.startsWith('/uploads') ||
+    reqPath.startsWith('/src/') ||
+    reqPath.startsWith('/@') ||
+    reqPath.startsWith('/node_modules/')
+  ) {
+    return false;
+  }
+  if (/\.[a-z0-9]{1,8}$/i.test(reqPath)) {
+    return false;
+  }
+  const accept = String(req.headers.accept || '');
+  return accept.includes('text/html') || accept.includes('*/*') || accept === '';
+}
 
 async function startServer() {
   // Validate persistent SESSION_SECRET requirement early on boot in production
@@ -65,28 +86,45 @@ async function startServer() {
   app.use('/api', userRouter);
   app.use('/api', publicRouter);
 
-  // SEO: robots.txt
+  // SEO: robots.txt (keeps JS/CSS crawlable while blocking admin/private/parameterized duplicates)
   app.get('/robots.txt', (req, res) => {
-    const baseUrl = process.env.APP_URL?.trim() || `${req.protocol}://${req.get('host')}`;
+    const baseUrl = resolveRequestOrigin(req);
     res.type('text/plain');
     res.send(
-      `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /account\nDisallow: /library\nDisallow: /reset-password\nDisallow: /api/\nSitemap: ${baseUrl.replace(/\/$/, '')}/sitemap.xml\n`
+      [
+        'User-agent: *',
+        'Allow: /',
+        'Allow: /src/',
+        'Allow: /assets/',
+        'Disallow: /admin',
+        'Disallow: /account',
+        'Disallow: /library',
+        'Disallow: /reset-password',
+        'Disallow: /api/',
+        'Disallow: /discover?*',
+        `Sitemap: ${baseUrl}/sitemap.xml`,
+        '',
+      ].join('\n')
     );
   });
 
-  // SEO: dynamic escaped sitemap.xml from database
+  // SEO: dynamic escaped sitemap.xml from database + editorial guides + trust policies
   app.get('/sitemap.xml', (req, res) => {
-    const baseUrl = (process.env.APP_URL?.trim() || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+    const baseUrl = resolveRequestOrigin(req);
     const staticRoutes = [
       '/',
       '/discover',
       '/categories',
       '/authors',
       '/collections',
+      '/guides',
       '/studio',
       '/recommendations',
       '/about',
       '/contact',
+      '/privacy-policy',
+      '/terms',
+      '/shipping-and-cod-policy',
     ];
 
     const books = db.prepare(`SELECT slug, created_at FROM books WHERE is_published = 1`).all() as any[];
@@ -96,20 +134,26 @@ async function startServer() {
 
     const urls = [
       ...staticRoutes.map(
-        (p) => `<url><loc>${escapeXml(`${baseUrl}${p}`)}</loc><changefreq>weekly</changefreq></url>`
+        (p) => `<url><loc>${escapeXml(`${baseUrl}${p}`)}</loc><changefreq>${p === '/' ? 'daily' : 'weekly'}</changefreq><priority>${p === '/' ? '1.0' : '0.8'}</priority></url>`
+      ),
+      ...DISCOVERY_GUIDES.map(
+        (g) => `<url><loc>${escapeXml(`${baseUrl}/guides/${g.slug}`)}</loc><lastmod>${escapeXml(g.publishedDate)}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>`
       ),
       ...books.map((b) => {
-        const lastmod = typeof b.created_at === 'string' && b.created_at ? `<lastmod>${escapeXml(b.created_at.slice(0, 10))}</lastmod>` : '';
-        return `<url><loc>${escapeXml(`${baseUrl}/books/${b.slug}`)}</loc>${lastmod}<changefreq>weekly</changefreq></url>`;
+        const lastmod =
+          typeof b.created_at === 'string' && b.created_at
+            ? `<lastmod>${escapeXml(b.created_at.slice(0, 10))}</lastmod>`
+            : '';
+        return `<url><loc>${escapeXml(`${baseUrl}/books/${b.slug}`)}</loc>${lastmod}<changefreq>weekly</changefreq><priority>0.9</priority></url>`;
       }),
       ...categories.map(
-        (c) => `<url><loc>${escapeXml(`${baseUrl}/categories/${c.slug}`)}</loc><changefreq>weekly</changefreq></url>`
+        (c) => `<url><loc>${escapeXml(`${baseUrl}/categories/${c.slug}`)}</loc><changefreq>weekly</changefreq><priority>0.85</priority></url>`
       ),
       ...authors.map(
-        (a) => `<url><loc>${escapeXml(`${baseUrl}/authors/${a.slug}`)}</loc><changefreq>monthly</changefreq></url>`
+        (a) => `<url><loc>${escapeXml(`${baseUrl}/authors/${a.slug}`)}</loc><changefreq>monthly</changefreq><priority>0.75</priority></url>`
       ),
       ...collections.map(
-        (c) => `<url><loc>${escapeXml(`${baseUrl}/collections/${c.slug}`)}</loc><changefreq>weekly</changefreq></url>`
+        (c) => `<url><loc>${escapeXml(`${baseUrl}/collections/${c.slug}`)}</loc><changefreq>weekly</changefreq><priority>0.85</priority></url>`
       ),
     ];
 
@@ -132,19 +176,43 @@ async function startServer() {
   if (!isProd) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
-      appType: 'spa',
+      appType: 'custom',
     });
+
+    // Render route-specific SEO tags & semantic HTML snapshot for document requests in dev
+    app.get('*', async (req, res, next) => {
+      if (!isHtmlPageRequest(req)) {
+        return next();
+      }
+      try {
+        const rawHtml = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
+        const transformed = await vite.transformIndexHtml(req.originalUrl, rawHtml);
+        const origin = resolveRequestOrigin(req);
+        const hasQuery = Object.keys(req.query || {}).length > 0;
+        const snapshot = resolveSeoSnapshot(req.path, origin, hasQuery);
+        const finalHtml = injectSeoIntoHtml(transformed, snapshot, origin);
+        res.status(snapshot.statusCode).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(finalHtml);
+      } catch (err) {
+        vite.ssrFixStacktrace(err as Error);
+        next(err);
+      }
+    });
+
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      const indexHtml = path.resolve(distPath, 'index.html');
-      if (fs.existsSync(indexHtml)) {
-        res.sendFile(indexHtml);
-      } else {
-        res.status(404).send('Build output missing');
+    app.use(express.static(distPath, { index: false }));
+    app.get('*', (req, res) => {
+      const indexHtmlPath = path.resolve(distPath, 'index.html');
+      if (!fs.existsSync(indexHtmlPath)) {
+        return res.status(404).send('Build output missing');
       }
+      const rawHtml = fs.readFileSync(indexHtmlPath, 'utf8');
+      const origin = resolveRequestOrigin(req);
+      const hasQuery = Object.keys(req.query || {}).length > 0;
+      const snapshot = resolveSeoSnapshot(req.path, origin, hasQuery);
+      const finalHtml = injectSeoIntoHtml(rawHtml, snapshot, origin);
+      return res.status(snapshot.statusCode).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(finalHtml);
     });
   }
 

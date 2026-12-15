@@ -476,7 +476,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 Decent Book Store
               </Link>
               <p className="mt-3 text-sm text-[#4A463F] leading-relaxed">
-                Discover books worth knowing, explore ideas worth remembering. A curated destination for readers, magazines, novels, and academic excellence.
+                Decent Book Store is an online book discovery destination where readers can explore books, discover authors, browse curated collections and find reading inspiration.
               </p>
               <p className="mt-3 text-xs text-[#4A463F] leading-relaxed">
                 17-2-893, Milad Rd, Phool Bagh, Parinda, Madannapet Colony, Hyderabad, Telangana 500023.
@@ -496,27 +496,31 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 <li><Link to="/studio" className="hover:text-[#1A1917]">Interactive Spine Shelf</Link></li>
                 <li><Link to="/authors" className="hover:text-[#1A1917]">Authors</Link></li>
                 <li><Link to="/collections" className="hover:text-[#1A1917]">Curated Collections</Link></li>
+                <li><Link to="/guides" className="hover:text-[#1A1917]">Reading Guides</Link></li>
                 <li><Link to="/recommendations" className="hover:text-[#1A1917]">Recommendations</Link></li>
               </ul>
             </div>
 
             <div>
               <h3 className="font-sans text-xs font-semibold uppercase tracking-wider text-[#787268] mb-3">
-                Platform
+                Support &amp; Trust
               </h3>
               <ul className="space-y-2 text-sm text-[#4A463F]">
-                <li><Link to="/library" className="hover:text-[#1A1917]">My Library</Link></li>
-                <li><Link to="/about" className="hover:text-[#1A1917]">About Us</Link></li>
+                <li><Link to="/about" className="hover:text-[#1A1917]">About Decent Book Store</Link></li>
                 <li><Link to="/contact" className="hover:text-[#1A1917]">Contact &amp; FAQ</Link></li>
-                <li><Link to="/account" className="hover:text-[#1A1917]">Reader Account</Link></li>
+                <li><Link to="/shipping-and-cod-policy" className="hover:text-[#1A1917]">Shipping &amp; COD Policy</Link></li>
+                <li><Link to="/privacy-policy" className="hover:text-[#1A1917]">Privacy Policy</Link></li>
+                <li><Link to="/terms" className="hover:text-[#1A1917]">Terms &amp; Conditions</Link></li>
               </ul>
             </div>
 
             <div>
               <h3 className="font-sans text-xs font-semibold uppercase tracking-wider text-[#787268] mb-3">
-                Administration
+                Reader Tools
               </h3>
               <ul className="space-y-2 text-sm text-[#4A463F]">
+                <li><Link to="/library" className="hover:text-[#1A1917]">My Library</Link></li>
+                <li><Link to="/account" className="hover:text-[#1A1917]">Reader Account</Link></li>
                 <li><Link to="/admin/login" className="hover:text-[#1A1917]">Admin Control Center</Link></li>
                 <li><a href="/sitemap.xml" className="hover:text-[#1A1917]">XML Sitemap</a></li>
               </ul>

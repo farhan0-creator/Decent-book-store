@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Mail, MapPin, Phone } from 'lucide-react';
 import { apiFetch } from '../utils/api';
-import { applySeo } from '../utils/seo';
+import { applySeo, buildBreadcrumbSchemaNode } from '../utils/seo';
 import { isValidEmail } from '../utils/discovery';
 
 const FAQS = [
@@ -32,10 +32,25 @@ export const ContactPage: React.FC = () => {
   const [feedback, setFeedback] = useState('');
 
   useEffect(() => {
+    const origin = window.location.origin;
     applySeo({
       title: 'Contact & Frequently Asked Questions',
       description: 'Get in touch with Decent Book Store for support, catalog inquiries, or editorial corrections.',
       canonicalPath: '/contact',
+      schema: [
+        {
+          '@type': 'FAQPage',
+          mainEntity: FAQS.map((item) => ({
+            '@type': 'Question',
+            name: item.q,
+            acceptedAnswer: { '@type': 'Answer', text: item.a },
+          })),
+        },
+        buildBreadcrumbSchemaNode(origin, [
+          { name: 'Home', path: '/' },
+          { name: 'Contact & FAQ', path: '/contact' },
+        ]),
+      ],
     });
   }, []);
 

@@ -27,6 +27,7 @@ export const DiscoverPage: React.FC = () => {
       title: 'Discover Books — Browse All Titles, Authors & Topics',
       description: 'Search and filter books by genre, author, topic, and curiosity across the Decent Book Store catalog.',
       canonicalPath: '/discover',
+      noindex: Boolean(searchParams.toString()),
     });
 
     let mounted = true;
