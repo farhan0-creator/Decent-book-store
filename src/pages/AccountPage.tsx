@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, LogOut, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { apiFetch } from '../utils/api';
+import { apiFetch, setMemoryToken } from '../utils/api';
 import { applySeo } from '../utils/seo';
 
 export const AccountPage: React.FC = () => {
@@ -31,6 +31,7 @@ export const AccountPage: React.FC = () => {
       title: user ? 'My Account — Profile & Preferences' : 'Sign In or Create Account',
       description: 'Manage your Decent Book Store reader profile, reading preferences, and synchronized collections.',
       canonicalPath: '/account',
+      noindex: true,
     });
   }, [user]);
 
@@ -113,15 +114,26 @@ export const AccountPage: React.FC = () => {
     e.preventDefault();
     setProfileStatus('');
     try {
-      const res = await apiFetch<{ message: string }>('/api/me/change-password', {
+      const res = await apiFetch<{ message: string; token?: string }>('/api/me/change-password', {
         method: 'POST',
         body: JSON.stringify({ currentPassword, newPassword }),
       });
+      if (res.token) {
+        setMemoryToken(res.token);
+      }
       setCurrentPassword('');
       setNewPassword('');
       setProfileStatus(res.message);
     } catch (err: any) {
       setProfileStatus(err.message || 'Failed to update password.');
+    }
+  };
+
+  const handleLogoutAllDevices = async () => {
+    try {
+      await apiFetch('/api/me/logout-all', { method: 'POST' });
+    } finally {
+      await logout();
     }
   };
 
@@ -136,7 +148,7 @@ export const AccountPage: React.FC = () => {
             <h1 className="font-serif text-3xl font-semibold text-[#1A1917] mt-1">{user.fullName}</h1>
             <p className="text-sm text-[#4A463F]">{user.email}</p>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             {user.role === 'admin' && (
               <Link
                 to="/admin"
@@ -146,6 +158,13 @@ export const AccountPage: React.FC = () => {
                 <span>Admin Control Center</span>
               </Link>
             )}
+            <button
+              type="button"
+              onClick={handleLogoutAllDevices}
+              className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[#E2DDD3] bg-[#F8F6F1] text-xs font-medium text-[#4A463F] hover:text-[#1A1917]"
+            >
+              Sign Out All Devices
+            </button>
             <button
               type="button"
               onClick={logout}

@@ -183,7 +183,11 @@ export const HeroBookShowcase: React.FC<HeroBookShowcaseProps> = ({ books, backd
                     : 'rotateY(18deg) rotateX(3deg)',
                 }}
               >
-                <div className="book-core-3d" style={{ backgroundColor: spinePalette.bg }} />
+                <div className="book-inner-board-back" style={{ backgroundColor: spinePalette.bg }} />
+                <div className="book-core-slice" style={{ transform: 'translateZ(-12px)' }} />
+                <div className="book-core-3d" />
+                <div className="book-core-slice" style={{ transform: 'translateZ(12px)' }} />
+                <div className="book-inner-board-front" style={{ backgroundColor: spinePalette.bg }} />
 
                 {/* Front Cover */}
                 <div

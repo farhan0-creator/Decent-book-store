@@ -31,6 +31,7 @@ export const LibraryPage: React.FC = () => {
       title: 'My Library — Saved Books & Reading Lists',
       description: 'Organize saved books, mark titles you are interested in reading, and build custom reading lists.',
       canonicalPath: '/library',
+      noindex: true,
     });
   }, []);
 

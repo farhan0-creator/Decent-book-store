@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { AuthProvider } from './context/AuthContext';
@@ -15,14 +15,30 @@ import { AuthorsPage } from './pages/AuthorsPage';
 import { AuthorDetailPage } from './pages/AuthorDetailPage';
 import { CollectionsPage } from './pages/CollectionsPage';
 import { CollectionDetailPage } from './pages/CollectionDetailPage';
-import { LibraryPage } from './pages/LibraryPage';
-import { RecommendationsPage } from './pages/RecommendationsPage';
-import { ReadingStudioPage } from './pages/ReadingStudioPage';
-import { AccountPage } from './pages/AccountPage';
 import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
-import { AdminLoginPage } from './pages/AdminLoginPage';
-import { AdminDashboardPage } from './pages/AdminDashboardPage';
+
+const LibraryPage = lazy(() => import('./pages/LibraryPage').then((m) => ({ default: m.LibraryPage })));
+const RecommendationsPage = lazy(() =>
+  import('./pages/RecommendationsPage').then((m) => ({ default: m.RecommendationsPage }))
+);
+const ReadingStudioPage = lazy(() =>
+  import('./pages/ReadingStudioPage').then((m) => ({ default: m.ReadingStudioPage }))
+);
+const AccountPage = lazy(() => import('./pages/AccountPage').then((m) => ({ default: m.AccountPage })));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
+const AdminLoginPage = lazy(() =>
+  import('./pages/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage }))
+);
+const AdminDashboardPage = lazy(() =>
+  import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
+);
+
+const RouteFallback: React.FC = () => (
+  <div className="min-h-[60vh] flex items-center justify-center text-sm text-[#4A463F]">
+    Loading page...
+  </div>
+);
 
 export default function App() {
   return (
@@ -31,133 +47,143 @@ export default function App() {
         <AuthProvider>
           <BagProvider>
             <BookTransitionProvider>
-              <Routes>
-              <Route path="/admin/login" element={<AdminLoginPage />} />
-              <Route path="/admin" element={<AdminDashboardPage />} />
+              <Suspense fallback={<RouteFallback />}>
+                <Routes>
+                  <Route path="/admin/login" element={<AdminLoginPage />} />
+                  <Route path="/admin" element={<AdminDashboardPage />} />
 
-              <Route
-                path="/"
-                element={
-                  <Layout>
-                    <HomePage />
-                  </Layout>
-                }
-              />
-              <Route
-                path="/discover"
-                element={
-                  <Layout>
-                    <DiscoverPage />
-                  </Layout>
-                }
-              />
-              <Route
-                path="/categories"
-                element={
-                  <Layout>
-                    <CategoriesPage />
-                  </Layout>
-                }
-              />
-              <Route
-                path="/categories/:slug"
-                element={
-                  <Layout>
-                    <CategoryDetailPage />
-                  </Layout>
-                }
-              />
-              <Route
-                path="/studio"
-                element={
-                  <Layout>
-                    <ReadingStudioPage />
-                  </Layout>
-                }
-              />
-              <Route
-                path="/books/:slug"
-                element={
-                  <Layout>
-                    <BookDetailPage />
-                  </Layout>
-                }
-              />
-              <Route
-                path="/authors"
-                element={
-                  <Layout>
-                    <AuthorsPage />
-                  </Layout>
-                }
-              />
-              <Route
-                path="/authors/:slug"
-                element={
-                  <Layout>
-                    <AuthorDetailPage />
-                  </Layout>
-                }
-              />
-              <Route
-                path="/collections"
-                element={
-                  <Layout>
-                    <CollectionsPage />
-                  </Layout>
-                }
-              />
-              <Route
-                path="/collections/:slug"
-                element={
-                  <Layout>
-                    <CollectionDetailPage />
-                  </Layout>
-                }
-              />
-              <Route
-                path="/library"
-                element={
-                  <Layout>
-                    <LibraryPage />
-                  </Layout>
-                }
-              />
-              <Route
-                path="/recommendations"
-                element={
-                  <Layout>
-                    <RecommendationsPage />
-                  </Layout>
-                }
-              />
-              <Route
-                path="/account"
-                element={
-                  <Layout>
-                    <AccountPage />
-                  </Layout>
-                }
-              />
-              <Route
-                path="/about"
-                element={
-                  <Layout>
-                    <AboutPage />
-                  </Layout>
-                }
-              />
-              <Route
-                path="/contact"
-                element={
-                  <Layout>
-                    <ContactPage />
-                  </Layout>
-                }
-              />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-            <BookBagDrawer />
+                  <Route
+                    path="/"
+                    element={
+                      <Layout>
+                        <HomePage />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/discover"
+                    element={
+                      <Layout>
+                        <DiscoverPage />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/categories"
+                    element={
+                      <Layout>
+                        <CategoriesPage />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/categories/:slug"
+                    element={
+                      <Layout>
+                        <CategoryDetailPage />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/studio"
+                    element={
+                      <Layout>
+                        <ReadingStudioPage />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/books/:slug"
+                    element={
+                      <Layout>
+                        <BookDetailPage />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/authors"
+                    element={
+                      <Layout>
+                        <AuthorsPage />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/authors/:slug"
+                    element={
+                      <Layout>
+                        <AuthorDetailPage />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/collections"
+                    element={
+                      <Layout>
+                        <CollectionsPage />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/collections/:slug"
+                    element={
+                      <Layout>
+                        <CollectionDetailPage />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/library"
+                    element={
+                      <Layout>
+                        <LibraryPage />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/recommendations"
+                    element={
+                      <Layout>
+                        <RecommendationsPage />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/account"
+                    element={
+                      <Layout>
+                        <AccountPage />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/reset-password"
+                    element={
+                      <Layout>
+                        <ResetPasswordPage />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/about"
+                    element={
+                      <Layout>
+                        <AboutPage />
+                      </Layout>
+                    }
+                  />
+                  <Route
+                    path="/contact"
+                    element={
+                      <Layout>
+                        <ContactPage />
+                      </Layout>
+                    }
+                  />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
+              <BookBagDrawer />
             </BookTransitionProvider>
           </BagProvider>
         </AuthProvider>

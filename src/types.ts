@@ -43,6 +43,8 @@ export interface Book {
   isPublished: boolean;
   viewCount: number;
   priceInr: number;
+  stockCount?: number;
+  isInStock?: boolean;
   createdAt: string;
 }
 
@@ -170,6 +172,7 @@ export interface CodOrder {
 export interface AnalyticsOverview {
   totalRegisteredUsers: number;
   totalVisitors: number;
+  totalPageViews?: number;
   uniqueVisitors: number;
   returningVisitors: number;
   activeUsers: number;
@@ -181,6 +184,12 @@ export interface AnalyticsOverview {
   newsletterSubscribers: number;
   totalOrders?: number;
   pendingOrders?: number;
+  confirmedOrders?: number;
+  dispatchedOrders?: number;
+  deliveredOrders?: number;
+  cancelledOrders?: number;
+  deliveredRevenueInr?: number;
+  pendingPipelineInr?: number;
   codRevenueInr?: number;
   commerceStatus: string;
 }

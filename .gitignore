@@ -6,3 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+data/decent_bookstore.db
+data/decent_bookstore.db-*
+data/uploads/
+data/backups/
+.playwright-cli/

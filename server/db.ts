@@ -13,13 +13,32 @@ if (!fs.existsSync(UPLOADS_DIR)) {
 }
 
 export const UPLOAD_DIR_PATH = UPLOADS_DIR;
+export const BACKUPS_DIR_PATH = path.resolve(DATA_DIR, 'backups');
 export const PRIMARY_ADMIN_EMAIL = 'mohammednizam7290@gmail.com';
 
-const DB_PATH = path.resolve(DATA_DIR, 'decent_bookstore.db');
+export const DB_PATH = path.resolve(DATA_DIR, 'decent_bookstore.db');
 export const db = new DatabaseSync(DB_PATH);
 
 db.exec('PRAGMA journal_mode = WAL;');
+db.exec('PRAGMA synchronous = NORMAL;');
+db.exec('PRAGMA busy_timeout = 5000;');
 db.exec('PRAGMA foreign_keys = ON;');
+
+export function runInTransaction<T>(fn: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = fn();
+    db.exec('COMMIT');
+    return result;
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // Ignore rollback error if transaction already aborted
+    }
+    throw err;
+  }
+}
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
@@ -219,11 +238,44 @@ db.exec(`
   );
 `);
 
-// Safe column migration for price_inr on existing books tables
+// Safe idempotent column migrations on existing tables
 const bookCols = db.prepare(`PRAGMA table_info(books)`).all() as { name: string }[];
 if (!bookCols.some((c) => c.name === 'price_inr')) {
   db.exec(`ALTER TABLE books ADD COLUMN price_inr INTEGER NOT NULL DEFAULT 399;`);
 }
+if (!bookCols.some((c) => c.name === 'stock_count')) {
+  db.exec(`ALTER TABLE books ADD COLUMN stock_count INTEGER NOT NULL DEFAULT 25;`);
+}
+if (!bookCols.some((c) => c.name === 'is_in_stock')) {
+  db.exec(`ALTER TABLE books ADD COLUMN is_in_stock INTEGER NOT NULL DEFAULT 1;`);
+}
+
+const userCols = db.prepare(`PRAGMA table_info(users)`).all() as { name: string }[];
+if (!userCols.some((c) => c.name === 'session_version')) {
+  db.exec(`ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 1;`);
+}
+
+const orderCols = db.prepare(`PRAGMA table_info(orders)`).all() as { name: string }[];
+if (!orderCols.some((c) => c.name === 'idempotency_key')) {
+  db.exec(`ALTER TABLE orders ADD COLUMN idempotency_key TEXT;`);
+}
+
+// Query performance indexes (safe and idempotent)
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_books_published_cat ON books(is_published, category_id);
+  CREATE INDEX IF NOT EXISTS idx_books_published_author ON books(is_published, author_id);
+  CREATE INDEX IF NOT EXISTS idx_books_featured_trending ON books(is_published, is_featured, is_trending, view_count);
+  CREATE INDEX IF NOT EXISTS idx_orders_status_created ON orders(status, created_at);
+  CREATE INDEX IF NOT EXISTS idx_orders_book_id ON orders(book_id);
+  CREATE INDEX IF NOT EXISTS idx_orders_idempotency ON orders(idempotency_key);
+  CREATE INDEX IF NOT EXISTS idx_analytics_type_created ON analytics_events(event_type, created_at);
+  CREATE INDEX IF NOT EXISTS idx_analytics_visitor_id ON analytics_events(visitor_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_analytics_target ON analytics_events(event_type, target_id, visitor_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_auth_events_created ON auth_events(created_at, email);
+  CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id, used_at);
+  CREATE INDEX IF NOT EXISTS idx_saved_books_book ON saved_books(book_id);
+  CREATE INDEX IF NOT EXISTS idx_collection_books_book ON collection_books(book_id);
+`);
 
 // Strictly restrict administrator access exclusively to mohammednizam7290@gmail.com
 db.prepare(`DELETE FROM admin_allowlist WHERE lower(email) != lower(?)`).run(PRIMARY_ADMIN_EMAIL);

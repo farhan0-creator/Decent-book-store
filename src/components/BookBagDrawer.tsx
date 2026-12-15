@@ -69,29 +69,27 @@ export const BookBagDrawer: React.FC = () => {
         headers['X-Gmail-Token'] = gmailToken;
       }
 
-      const orderNumbers: string[] = [];
-      for (const item of items) {
-        const res = await apiFetch<{ order: { orderNumber: string } }>('/api/orders', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
+      const res = await apiFetch<{ orders: Array<{ orderNumber: string }> }>('/api/orders/batch', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          items: items.map((item) => ({
             bookId: item.book.id,
             quantity: item.quantity,
-            customerName,
-            customerEmail,
-            customerPhone,
-            deliveryAddress,
-            city,
-            state: stateName,
-            pincode,
-            notes: items.length > 1 ? `Studio Bundle Order (${items.length} titles)` : '',
-            paymentMethod: 'COD',
-          }),
-        });
-        orderNumbers.push(res.order.orderNumber);
-      }
+          })),
+          customerName,
+          customerEmail,
+          customerPhone,
+          deliveryAddress,
+          city,
+          state: stateName,
+          pincode,
+          notes: items.length > 1 ? `Reading Bag Order (${items.length} titles)` : '',
+          paymentMethod: 'COD',
+        }),
+      });
 
-      setPlacedOrderNumbers(orderNumbers);
+      setPlacedOrderNumbers((res.orders || []).map((o) => o.orderNumber));
       clearBag();
       setCheckoutOpen(false);
     } catch (err: any) {
@@ -170,14 +168,14 @@ export const BookBagDrawer: React.FC = () => {
               <ShoppingBag className="w-8 h-8 text-[#787268] mx-auto mb-3" />
               <p className="font-serif text-lg font-semibold text-[#1A1917]">Your Reading Bag is empty</p>
               <p className="mt-1.5 text-xs text-[#4A463F] leading-relaxed">
-                Add textbooks, NCERT sets, or novels from any shelf or build a custom bundle in the Interactive Studio.
+                Add textbooks, NCERT sets, or novels from any shelf or open the Walnut Spine Shelf to browse covers.
               </p>
               <Link
                 to="/studio"
                 onClick={closeDrawer}
                 className="mt-4 inline-flex min-h-[40px] px-4 py-2 rounded-xl bg-[#1F4E46] text-white text-xs font-semibold hover:bg-[#173B35]"
               >
-                Open Reading Studio
+                Open Spine Shelf
               </Link>
             </div>
           ) : checkoutOpen ? (
@@ -274,6 +272,9 @@ export const BookBagDrawer: React.FC = () => {
                   aria-label="PIN Code"
                   type="text"
                   required
+                  pattern="[1-9][0-9]{5}"
+                  maxLength={6}
+                  title="Enter a valid 6-digit Indian PIN code"
                   value={pincode}
                   onChange={(e) => setPincode(e.target.value)}
                   className="min-h-[38px] px-2.5 rounded-lg border border-[#E2DDD3] bg-[#F8F6F1] text-xs font-mono"

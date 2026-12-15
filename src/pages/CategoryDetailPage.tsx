@@ -29,6 +29,25 @@ export const CategoryDetailPage: React.FC = () => {
           title: `${res.category.name} Books`,
           description: res.category.description,
           canonicalPath: `/categories/${res.category.slug}`,
+          ogImage: res.category.imageUrl,
+          schema: [
+            {
+              '@context': 'https://schema.org',
+              '@type': 'CollectionPage',
+              name: `${res.category.name} Books — Decent Book Store`,
+              description: res.category.description,
+              url: `${window.location.origin}/categories/${res.category.slug}`,
+            },
+            {
+              '@context': 'https://schema.org',
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: window.location.origin },
+                { '@type': 'ListItem', position: 2, name: 'Categories', item: `${window.location.origin}/categories` },
+                { '@type': 'ListItem', position: 3, name: res.category.name, item: window.location.href },
+              ],
+            },
+          ],
         });
       })
       .catch((err) => {

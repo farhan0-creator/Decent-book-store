@@ -105,8 +105,14 @@ export const BookCover3DInspector: React.FC<BookCover3DInspectorProps> = ({ book
             transition: isDragging || autoSpin ? 'none' : undefined,
           }}
         >
-          {/* Solid Inner Hardcover Core */}
-          <div className="book-core-3d" style={{ backgroundColor: spinePalette.bg }} />
+          {/* Solid Inner Hardcover Core & Stacked Paper Block Planes */}
+          <div className="book-inner-board-back" style={{ backgroundColor: spinePalette.bg }} />
+          <div className="book-core-slice" style={{ transform: 'translateZ(-13px)' }} />
+          <div className="book-core-slice" style={{ transform: 'translateZ(-7px)' }} />
+          <div className="book-core-3d" />
+          <div className="book-core-slice" style={{ transform: 'translateZ(7px)' }} />
+          <div className="book-core-slice" style={{ transform: 'translateZ(13px)' }} />
+          <div className="book-inner-board-front" style={{ backgroundColor: spinePalette.bg }} />
 
           {/* Front Cover Face */}
           <div

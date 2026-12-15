@@ -248,6 +248,30 @@ export const HomeInteractiveShelf: React.FC<HomeInteractiveShelfProps> = ({
                             borderTop: `2px solid ${palette.bg}`,
                             borderBottom: `2px solid ${palette.bg}`,
                             backgroundColor: spec.paperEdgeColor,
+                            backfaceVisibility: 'visible',
+                          }}
+                        />
+                        {/* Solid Bottom Ribbed Page Block */}
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-x-0 -bottom-[16px] h-[32px] paper-block-ribbed"
+                          style={{
+                            transformOrigin: 'center center',
+                            transform: 'rotateX(-90deg)',
+                            borderTop: `2px solid ${palette.bg}`,
+                            borderBottom: `2px solid ${palette.bg}`,
+                            backgroundColor: spec.paperEdgeColor,
+                            backfaceVisibility: 'visible',
+                          }}
+                        />
+                        {/* Solid Inner Paper Core */}
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-[1px]"
+                          style={{
+                            transform: 'translateZ(0px)',
+                            backgroundColor: spec.paperEdgeColor,
+                            backfaceVisibility: 'visible',
                           }}
                         />
                         {/* Solid Left Board */}
@@ -259,6 +283,7 @@ export const HomeInteractiveShelf: React.FC<HomeInteractiveShelfProps> = ({
                             transform: 'rotateY(-90deg)',
                             backgroundColor: palette.bg,
                             filter: 'brightness(0.85)',
+                            backfaceVisibility: 'visible',
                           }}
                         />
                         {/* Solid Right Page Block */}
@@ -270,6 +295,7 @@ export const HomeInteractiveShelf: React.FC<HomeInteractiveShelfProps> = ({
                             transform: 'rotateY(90deg)',
                             borderLeft: `2px solid ${palette.bg}`,
                             borderRight: `2px solid ${palette.bg}`,
+                            backfaceVisibility: 'visible',
                           }}
                         />
                         {/* Solid Back Edge */}
@@ -279,6 +305,7 @@ export const HomeInteractiveShelf: React.FC<HomeInteractiveShelfProps> = ({
                           style={{
                             transform: 'rotateY(180deg) translateZ(16px)',
                             backgroundColor: palette.bg,
+                            backfaceVisibility: 'visible',
                           }}
                         />
                         <div

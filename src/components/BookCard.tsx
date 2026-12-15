@@ -28,6 +28,7 @@ export const BookCard: React.FC<BookCardProps> = ({
 
   const saved = isSaved(book.id);
   const priceInr = book.priceInr || 399;
+  const inStock = book.isInStock !== false && (book.stockCount === undefined || book.stockCount > 0);
 
   const updatePointerEffect = (clientX: number, clientY: number, el: HTMLElement) => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -133,11 +134,12 @@ export const BookCard: React.FC<BookCardProps> = ({
                 </button>
                 <button
                   type="button"
+                  disabled={!inStock}
                   onClick={() => setBuyModalOpen(true)}
-                  className="min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[#1F4E46] text-white hover:bg-[#173B35] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  className="min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[#1F4E46] text-white hover:bg-[#173B35] disabled:opacity-50 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
                   <Banknote className="w-3.5 h-3.5" />
-                  <span>Buy COD</span>
+                  <span>{inStock ? 'Buy COD' : 'Out of Stock'}</span>
                 </button>
                 <Link
                   to={`/books/${book.slug}`}
@@ -241,17 +243,19 @@ export const BookCard: React.FC<BookCardProps> = ({
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
+                disabled={!inStock}
                 onClick={() => (isInBag(book.id) ? openDrawer() : addToBag(book))}
-                className="min-h-[32px] px-2.5 py-1 rounded-lg border border-[#CFC8BA] bg-[#F8F6F1] text-[11px] font-semibold text-[#1A1917] hover:border-[#1F4E46] transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[32px] px-2.5 py-1 rounded-lg border border-[#CFC8BA] bg-[#F8F6F1] text-[11px] font-semibold text-[#1A1917] hover:border-[#1F4E46] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
               >
                 {isInBag(book.id) ? 'In Bag' : '+ Bag'}
               </button>
               <button
                 type="button"
+                disabled={!inStock}
                 onClick={() => setBuyModalOpen(true)}
-                className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#1F4E46] hover:bg-[#173B35] text-white text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#1F4E46] hover:bg-[#173B35] disabled:opacity-50 text-white text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
-                Buy
+                {inStock ? 'Buy' : 'Sold Out'}
               </button>
             </div>
           </div>

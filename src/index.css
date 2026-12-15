@@ -123,11 +123,45 @@
   transform: rotateY(180deg) translateZ(18px);
 }
 
-.book-core-3d {
+/* Inner hardcover endpaper boards so rotating past 90deg never exposes a void */
+.book-inner-board-front {
   position: absolute;
   inset: 1px;
+  transform: translateZ(17px);
+  background: #EFE9DC;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
+  pointer-events: none;
+}
+
+.book-inner-board-back {
+  position: absolute;
+  inset: 1px;
+  transform: translateZ(-17px);
+  background: #EFE9DC;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
+  pointer-events: none;
+}
+
+/* Multi-layer solid paper-block sheets spanning z = -14px..+14px */
+.book-core-3d {
+  position: absolute;
+  inset: 2px;
   transform: translateZ(0px);
-  background: #231E18;
+  background: #ECE4D3;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
+  pointer-events: none;
+}
+
+.book-core-slice {
+  position: absolute;
+  inset: 2px;
+  background: #F4EFE3;
+  border: 1px solid rgba(42, 36, 30, 0.16);
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
   pointer-events: none;
 }
 
@@ -139,8 +173,8 @@
   width: 36px;
   transform-origin: center center;
   transform: rotateY(-90deg);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
 }
 
 .book-edge-right-3d {
@@ -151,8 +185,8 @@
   width: 36px;
   transform-origin: center center;
   transform: rotateY(90deg);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
   border-left: 3px solid #2A241E;
   border-right: 3px solid #2A241E;
   background: repeating-linear-gradient(
@@ -173,8 +207,8 @@
   height: 36px;
   transform-origin: center center;
   transform: rotateX(90deg);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
   border-top: 3px solid #2A241E;
   border-bottom: 3px solid #2A241E;
   background: repeating-linear-gradient(
@@ -195,8 +229,8 @@
   height: 36px;
   transform-origin: center center;
   transform: rotateX(-90deg);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
   border-top: 3px solid #2A241E;
   border-bottom: 3px solid #2A241E;
   background: repeating-linear-gradient(

@@ -70,12 +70,14 @@ export const AdminDashboardPage: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [notifications, setNotifications] = useState<AdminNotification[]>([]);
+  const [backupStatus, setBackupStatus] = useState('');
 
   useEffect(() => {
     applySeo({
       title: 'Admin Control Center — Decent Book Store',
       description: 'Protected website administration, analytics, and catalog management.',
       canonicalPath: '/admin',
+      noindex: true,
     });
   }, []);
 
@@ -298,15 +300,15 @@ export const AdminDashboardPage: React.FC = () => {
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                 {[
                   ['Registered Users', overview?.totalRegisteredUsers ?? 0],
-                  ['Website Visitors', overview?.totalVisitors ?? 0],
+                  ['Unique Visitors', overview?.uniqueVisitors ?? 0],
+                  ['Total Page Views', overview?.totalPageViews ?? overview?.totalVisitors ?? 0],
                   ['Active Users (30d)', overview?.activeUsers ?? 0],
                   ['New Signups (7d)', overview?.newRegistrations ?? 0],
                   ['Total Books', overview?.totalBooks ?? 0],
                   ['Total Book Views', overview?.totalBookViews ?? 0],
                   ['Saved Books', overview?.totalSavedBooks ?? 0],
-                  ['COD Orders', overview?.totalOrders ?? 0],
                   ['Subscribers', overview?.newsletterSubscribers ?? 0],
-                  ['Unique Visitors', overview?.uniqueVisitors ?? 0],
+                  ['Returning Visitors', overview?.returningVisitors ?? 0],
                 ].map(([label, value]) => (
                   <div key={String(label)} className="bg-white border border-[#E2DDD3] rounded-2xl p-4">
                     <p className="text-xs text-[#787268]">{label}</p>
@@ -317,27 +319,81 @@ export const AdminDashboardPage: React.FC = () => {
                 ))}
               </div>
 
-              {/* Cash on Delivery Sales & Revenue Card */}
-              <div className="bg-white border border-[#E2DDD3] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#787268]">
-                    Cash on Delivery (COD) Commerce
-                  </p>
-                  <h2 className="font-serif text-lg font-semibold text-[#1A1917] mt-0.5">
-                    Status: {overview?.commerceStatus || 'Cash on Delivery (COD) Active'}
-                  </h2>
-                  <p className="text-xs text-[#4A463F] mt-1">
-                    {overview?.totalOrders ?? 0} total COD orders ({overview?.pendingOrders ?? 0} pending) · Expected COD value:{' '}
-                    <span className="font-mono font-semibold text-[#1F4E46]">₹{overview?.codRevenueInr ?? 0}</span>
-                  </p>
+              {/* Cash on Delivery Sales & Revenue Breakdown Card */}
+              <div className="bg-white border border-[#E2DDD3] rounded-2xl p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#787268]">
+                      Cash on Delivery (COD) Commerce &amp; Revenue
+                    </p>
+                    <h2 className="font-serif text-lg font-semibold text-[#1A1917] mt-0.5">
+                      Status: {overview?.commerceStatus || 'Cash on Delivery (COD) Active'}
+                    </h2>
+                    <p className="text-xs text-[#4A463F] mt-1">
+                      Delivered Revenue:{' '}
+                      <span className="font-mono font-semibold text-[#1F4E46]">
+                        ₹{overview?.deliveredRevenueInr ?? overview?.codRevenueInr ?? 0}
+                      </span>{' '}
+                      · Active Pending/Dispatched COD Pipeline:{' '}
+                      <span className="font-mono font-semibold text-[#1A1917]">
+                        ₹{overview?.pendingPipelineInr ?? 0}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setBackupStatus('Creating snapshot...');
+                        try {
+                          const res = await apiFetch<{ fileName: string; sizeBytes: number }>('/api/admin/backup', {
+                            method: 'POST',
+                          });
+                          setBackupStatus(`Backup saved: ${res.fileName} (${Math.round(res.sizeBytes / 1024)} KB)`);
+                        } catch (err: any) {
+                          setBackupStatus(err?.message || 'Backup failed.');
+                        }
+                      }}
+                      className="text-xs font-medium px-3.5 py-2 rounded-xl border border-[#E2DDD3] bg-[#F8F6F1] text-[#1A1917] hover:border-[#1F4E46]"
+                    >
+                      Create DB Backup
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => selectTab('orders')}
+                      className="text-xs font-semibold px-4 py-2 rounded-xl bg-[#1F4E46] text-white hover:bg-[#173B35]"
+                    >
+                      Manage COD Orders →
+                    </button>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => selectTab('orders')}
-                  className="text-xs font-semibold px-4 py-2 rounded-xl bg-[#1F4E46] text-white hover:bg-[#173B35] shrink-0"
-                >
-                  Manage COD Orders →
-                </button>
+
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-3 border-t border-[#EFECE5] text-xs">
+                  <div className="p-2.5 rounded-xl bg-[#F8F6F1]">
+                    <span className="text-[#787268]">Pending</span>
+                    <p className="font-mono font-semibold text-[#1A1917] tabular-nums">{overview?.pendingOrders ?? 0}</p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-[#F8F6F1]">
+                    <span className="text-[#787268]">Confirmed</span>
+                    <p className="font-mono font-semibold text-[#1A1917] tabular-nums">{overview?.confirmedOrders ?? 0}</p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-[#F8F6F1]">
+                    <span className="text-[#787268]">Dispatched</span>
+                    <p className="font-mono font-semibold text-[#1A1917] tabular-nums">{overview?.dispatchedOrders ?? 0}</p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-[#1F4E46]/10">
+                    <span className="text-[#1F4E46]">Delivered</span>
+                    <p className="font-mono font-semibold text-[#1F4E46] tabular-nums">{overview?.deliveredOrders ?? 0}</p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-[#FEF2F2]">
+                    <span className="text-[#B91C1C]">Cancelled (Excluded)</span>
+                    <p className="font-mono font-semibold text-[#B91C1C] tabular-nums">{overview?.cancelledOrders ?? 0}</p>
+                  </div>
+                </div>
+
+                {backupStatus && (
+                  <p className="text-xs font-medium text-[#1F4E46]">{backupStatus}</p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

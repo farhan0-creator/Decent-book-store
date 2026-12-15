@@ -56,6 +56,8 @@ export const CodOrderModal: React.FC<CodOrderModalProps> = ({
 
   if (!open || !book) return null;
 
+  const maxSelectableQty = Math.max(1, Math.min(10, book.stockCount ?? 10));
+  const inStock = book.isInStock !== false && (book.stockCount === undefined || book.stockCount > 0);
   const unitPrice = book.priceInr || 399;
   const totalPayable = unitPrice * quantity;
 
@@ -233,10 +235,11 @@ export const CodOrderModal: React.FC<CodOrderModalProps> = ({
                 <select
                   id="cod-qty"
                   value={quantity}
+                  disabled={!inStock}
                   onChange={(e) => setQuantity(Number(e.target.value))}
-                  className="min-h-[38px] px-2.5 rounded-lg border border-[#E2DDD3] bg-[#F8F6F1] text-sm font-mono font-medium"
+                  className="min-h-[38px] px-2.5 rounded-lg border border-[#E2DDD3] bg-[#F8F6F1] text-sm font-mono font-medium disabled:opacity-50"
                 >
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                  {Array.from({ length: maxSelectableQty }, (_, i) => i + 1).map((n) => (
                     <option key={n} value={n}>
                       {n}
                     </option>
@@ -244,6 +247,12 @@ export const CodOrderModal: React.FC<CodOrderModalProps> = ({
                 </select>
               </div>
             </div>
+
+            {!inStock && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium">
+                This edition is currently out of stock. Please choose another book or check back soon.
+              </div>
+            )}
 
             {/* COD-only locked notice */}
             <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#1F4E46]/10 border border-[#1F4E46]/25">
@@ -365,6 +374,9 @@ export const CodOrderModal: React.FC<CodOrderModalProps> = ({
                   id="cod-pincode"
                   type="text"
                   required
+                  pattern="[1-9][0-9]{5}"
+                  maxLength={6}
+                  title="Enter a valid 6-digit Indian PIN code"
                   value={pincode}
                   onChange={(e) => setPincode(e.target.value)}
                   className="w-full min-h-[42px] px-3 rounded-xl border border-[#E2DDD3] bg-white text-sm font-mono"
@@ -396,11 +408,11 @@ export const CodOrderModal: React.FC<CodOrderModalProps> = ({
               </button>
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !inStock}
                 className="min-h-[44px] px-6 rounded-xl bg-[#1F4E46] text-white text-sm font-semibold hover:bg-[#173B35] disabled:opacity-60 transition-colors inline-flex items-center gap-2"
               >
                 <Banknote className="w-4 h-4" />
-                <span>{submitting ? 'Placing COD Order...' : `Confirm COD Order · ₹${totalPayable}`}</span>
+                <span>{submitting ? 'Placing COD Order...' : !inStock ? 'Out of Stock' : `Confirm COD Order · ₹${totalPayable}`}</span>
               </button>
             </div>
           </form>

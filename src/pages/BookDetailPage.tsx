@@ -79,18 +79,33 @@ export const BookDetailPage: React.FC = () => {
           description: res.book.description,
           canonicalPath: `/books/${res.book.slug}`,
           ogType: 'book',
+          ogImage: res.book.coverUrl,
           schema: [
             {
               '@context': 'https://schema.org',
               '@type': 'Book',
               name: res.book.title,
+              url: `${window.location.origin}/books/${res.book.slug}`,
+              image: res.book.coverUrl.startsWith('http')
+                ? res.book.coverUrl
+                : `${window.location.origin}${res.book.coverUrl}`,
               author: {
                 '@type': 'Person',
                 name: res.book.authorName,
               },
               genre: res.book.categoryName,
               description: res.book.description,
-              publisher: res.book.publisher || undefined,
+              publisher: res.book.publisher || 'Decent Book Store',
+              offers: {
+                '@type': 'Offer',
+                priceCurrency: 'INR',
+                price: res.book.priceInr || 399,
+                availability:
+                  res.book.isInStock !== false && (res.book.stockCount === undefined || res.book.stockCount > 0)
+                    ? 'https://schema.org/InStock'
+                    : 'https://schema.org/OutOfStock',
+                url: `${window.location.origin}/books/${res.book.slug}`,
+              },
             },
             {
               '@context': 'https://schema.org',
@@ -161,6 +176,8 @@ export const BookDetailPage: React.FC = () => {
   }
 
   const { book, sameAuthorBooks, relatedBooks } = data;
+  const inStock = book.isInStock !== false && (book.stockCount === undefined || book.stockCount > 0);
+  const maxQty = Math.max(1, Math.min(10, book.stockCount ?? 10));
   const saved = isSaved(book.id);
   const savedEntry = getSavedEntry(book.id);
   const leftPage = spreadPages[spreadIndex * 2];
@@ -260,8 +277,8 @@ export const BookDetailPage: React.FC = () => {
                   <button
                     type="button"
                     aria-label="Increase quantity"
-                    disabled={quantity >= 10}
-                    onClick={() => setQuantity((q) => Math.min(10, q + 1))}
+                    disabled={!inStock || quantity >= maxQty}
+                    onClick={() => setQuantity((q) => Math.min(maxQty, q + 1))}
                     className="w-9 h-9 inline-flex items-center justify-center text-[#1A1917] hover:bg-[#F8F6F1] disabled:opacity-40 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -274,15 +291,17 @@ export const BookDetailPage: React.FC = () => {
             <div className="mt-5 flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
+                disabled={!inStock}
                 onClick={() => setCodModalOpen(true)}
-                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1F4E46] text-white hover:bg-[#173B35] text-sm font-semibold inline-flex items-center gap-2 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1F4E46] text-white hover:bg-[#173B35] disabled:opacity-55 text-sm font-semibold inline-flex items-center gap-2 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
               >
                 <Banknote className="w-4 h-4" />
-                <span>Buy Now · ₹{buyingSummary.subtotalInr} (COD)</span>
+                <span>{inStock ? `Buy Now · ₹${buyingSummary.subtotalInr} (COD)` : 'Currently Out of Stock'}</span>
               </button>
 
               <button
                 type="button"
+                disabled={!inStock && !isInBag(book.id)}
                 onClick={() => {
                   if (isInBag(book.id)) {
                     openDrawer();
@@ -291,7 +310,7 @@ export const BookDetailPage: React.FC = () => {
                     openDrawer();
                   }
                 }}
-                className={`min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition-colors border whitespace-nowrap cursor-pointer ${
+                className={`min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition-colors border whitespace-nowrap cursor-pointer disabled:opacity-55 ${
                   isInBag(book.id)
                     ? 'bg-[#B48A3E]/15 border-[#B48A3E] text-[#1A1917]'
                     : 'bg-[#F8F6F1] border-[#CFC8BA] text-[#1A1917] hover:border-[#1F4E46]'

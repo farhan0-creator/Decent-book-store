@@ -25,6 +25,11 @@ export function mapBookRow(row: any) {
     isPublished: Boolean(row.is_published),
     viewCount: Number(row.view_count || 0),
     priceInr: Number(row.price_inr || 399),
+    stockCount: row.stock_count !== undefined ? Number(row.stock_count) : 25,
+    isInStock:
+      row.is_in_stock !== undefined
+        ? Boolean(row.is_in_stock) && Number(row.stock_count ?? 25) > 0
+        : true,
     createdAt: row.created_at,
   };
 }

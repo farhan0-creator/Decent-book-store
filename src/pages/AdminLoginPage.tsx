@@ -23,6 +23,7 @@ export const AdminLoginPage: React.FC = () => {
       title: 'Administrator Sign In — Decent Book Store',
       description: 'Protected administration portal restricted strictly to Decent Book Store owner.',
       canonicalPath: '/admin/login',
+      noindex: true,
     });
   }, []);
 

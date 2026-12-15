@@ -18,8 +18,18 @@ export function getFirebaseServerConfig(): { apiKey?: string; projectId?: string
   return null;
 }
 
-function getSessionSecret(): string {
-  return process.env.SESSION_SECRET?.trim() || EPHEMERAL_SECRET;
+export function getSessionSecret(): string {
+  const configured = process.env.SESSION_SECRET?.trim();
+  if (configured) {
+    if (process.env.NODE_ENV === 'production' && configured.length < 32) {
+      console.warn('SECURITY WARNING: SESSION_SECRET should be at least 32 characters in production.');
+    }
+    return configured;
+  }
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_EPHEMERAL_SESSION !== '1') {
+    throw new Error('SESSION_SECRET environment variable must be configured in production.');
+  }
+  return EPHEMERAL_SECRET;
 }
 
 export function hashPassword(password: string): string {
@@ -42,15 +52,21 @@ export interface TokenPayload {
   uid: number;
   email: string;
   role: 'user' | 'admin';
+  sv?: number;
   exp: number;
 }
 
-export function signAuthToken(payload: Omit<TokenPayload, 'exp'>, ttlMs = 1000 * 60 * 60 * 24 * 7): string {
+export function signAuthToken(
+  payload: Omit<TokenPayload, 'exp'>,
+  ttlMs = 1000 * 60 * 60 * 24 * 7
+): string {
   const safeRole: 'user' | 'admin' =
     payload.role === 'admin' && isEmailAllowlistedAdmin(payload.email) ? 'admin' : 'user';
   const fullPayload: TokenPayload = {
-    ...payload,
+    uid: payload.uid,
+    email: payload.email,
     role: safeRole,
+    sv: typeof payload.sv === 'number' ? payload.sv : 1,
     exp: Date.now() + ttlMs,
   };
   const encoded = Buffer.from(JSON.stringify(fullPayload)).toString('base64url');
@@ -83,13 +99,40 @@ export function verifyAuthToken(token: string): TokenPayload | null {
   }
 }
 
+export function invalidateUserSessions(userId: number): number {
+  db.prepare(`UPDATE users SET session_version = COALESCE(session_version, 1) + 1 WHERE id = ?`).run(userId);
+  const row = db.prepare(`SELECT session_version FROM users WHERE id = ?`).get(userId) as
+    | { session_version: number }
+    | undefined;
+  return Number(row?.session_version ?? 1);
+}
+
+// Short-lived single-use SSE stream tickets (avoids exposing long-lived session JWTs in URL query params)
+const sseTickets = new Map<string, { uid: number; exp: number }>();
+
+export function issueAdminSseTicket(userId: number): string {
+  const now = Date.now();
+  for (const [k, v] of sseTickets.entries()) {
+    if (now > v.exp) sseTickets.delete(k);
+  }
+  const ticket = crypto.randomBytes(24).toString('hex');
+  sseTickets.set(ticket, { uid: userId, exp: now + 30_000 });
+  return ticket;
+}
+
+export function consumeAdminSseTicket(ticket: string): number | null {
+  const entry = sseTickets.get(ticket);
+  if (!entry) return null;
+  sseTickets.delete(ticket);
+  if (Date.now() > entry.exp) return null;
+  return entry.uid;
+}
+
 export function isEmailAllowlistedAdmin(email: string): boolean {
   return email.trim().toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase();
 }
 
 export function isPrimaryAdminClaimAvailable(): boolean {
-  // Never expose unauthenticated first-run password claim to arbitrary visitors;
-  // exclusive administrator must authenticate via verified Google Sign-In or server ADMIN_INITIAL_PASSWORD.
   return false;
 }
 
@@ -104,6 +147,7 @@ export function getOAuthProviderStatus() {
   if (!process.env.APPLE_CLIENT_ID?.trim()) appleMissing.push('APPLE_CLIENT_ID');
   if (!process.env.APPLE_TEAM_ID?.trim()) appleMissing.push('APPLE_TEAM_ID');
   if (!process.env.APPLE_KEY_ID?.trim()) appleMissing.push('APPLE_KEY_ID');
+  if (!process.env.APPLE_PRIVATE_KEY?.trim()) appleMissing.push('APPLE_PRIVATE_KEY');
 
   return {
     email: true,
@@ -144,6 +188,7 @@ export interface DbUserRow {
   avatar_url: string;
   preferences_json: string;
   email_verified: number;
+  session_version?: number;
   created_at: string;
   last_login_at: string | null;
 }
@@ -170,7 +215,7 @@ export interface AuthenticatedRequest extends Request {
   authUser?: ReturnType<typeof sanitizeUser>;
 }
 
-function extractToken(req: Request): string | null {
+export function extractAuthToken(req: Request): string | null {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
     return authHeader.slice(7).trim();
@@ -187,13 +232,19 @@ function extractToken(req: Request): string | null {
   return null;
 }
 
+function isTokenVersionCurrent(payload: TokenPayload, user: DbUserRow): boolean {
+  const dbSv = Number(user.session_version ?? 1);
+  const tokenSv = typeof payload.sv === 'number' ? payload.sv : 1;
+  return tokenSv === dbSv;
+}
+
 export function optionalAuth(req: AuthenticatedRequest, _res: Response, next: NextFunction) {
-  const token = extractToken(req);
+  const token = extractAuthToken(req);
   if (token) {
     const payload = verifyAuthToken(token);
     if (payload) {
       const user = db.prepare(`SELECT * FROM users WHERE id = ?`).get(payload.uid) as DbUserRow | undefined;
-      if (user && user.status === 'active') {
+      if (user && user.status === 'active' && isTokenVersionCurrent(payload, user)) {
         req.authUser = sanitizeUser(user);
       }
     }
@@ -202,7 +253,7 @@ export function optionalAuth(req: AuthenticatedRequest, _res: Response, next: Ne
 }
 
 export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
-  const token = extractToken(req);
+  const token = extractAuthToken(req);
   if (!token) {
     return res.status(401).json({ error: 'Authentication required' });
   }
@@ -213,6 +264,9 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
   const user = db.prepare(`SELECT * FROM users WHERE id = ?`).get(payload.uid) as DbUserRow | undefined;
   if (!user) {
     return res.status(401).json({ error: 'Account not found' });
+  }
+  if (!isTokenVersionCurrent(payload, user)) {
+    return res.status(401).json({ error: 'Session has been invalidated. Please sign in again.' });
   }
   if (user.status === 'suspended') {
     return res.status(403).json({ error: 'This account has been suspended' });

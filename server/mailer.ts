@@ -240,3 +240,117 @@ export async function dispatchCodOrderEmails(
     customerStatus: 'pending_gmail_dispatch',
   };
 }
+
+async function sendSmtpMessage(to: string, subject: string, text: string, html: string): Promise<boolean> {
+  const smtp = getSmtpTransporter();
+  if (!smtp) return false;
+  try {
+    await smtp.transporter.sendMail({
+      from: smtp.from,
+      to: to.replace(/[\r\n]/g, ''),
+      subject: subject.replace(/[\r\n]/g, ' '),
+      text,
+      html,
+    });
+    return true;
+  } catch (err) {
+    console.error('SMTP delivery error:', err);
+    return false;
+  }
+}
+
+function wrapEditorialHtml(title: string, bodyHtml: string): string {
+  return `
+  <div style="font-family: Georgia, serif; background: #F8F6F1; padding: 28px; color: #1A1917;">
+    <div style="max-width: 580px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E2DDD3; border-radius: 14px; overflow: hidden;">
+      <div style="background: #1F4E46; color: #FFFFFF; padding: 20px 24px;">
+        <div style="font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.85;">Decent Book Store</div>
+        <h1 style="margin: 6px 0 0; font-size: 20px; font-weight: 600;">${escapeHtml(title)}</h1>
+      </div>
+      <div style="padding: 24px; font-family: Arial, sans-serif; font-size: 14px; line-height: 1.65; color: #4A463F;">
+        ${bodyHtml}
+      </div>
+      <div style="background: #EFECE5; padding: 14px 24px; font-family: Arial, sans-serif; font-size: 12px; color: #787268;">
+        Decent Book Store · 17-2-893, Milad Rd, Phool Bagh, Parinda, Madannapet Colony, Hyderabad, Telangana 500023 · +91 8688251268
+      </div>
+    </div>
+  </div>`;
+}
+
+export async function sendPasswordResetEmail(email: string, fullName: string, resetUrl: string): Promise<boolean> {
+  const safeName = fullName || 'Reader';
+  const subject = 'Reset Your Password — Decent Book Store';
+  const text = [
+    `Hello ${safeName},`,
+    '',
+    'We received a request to reset your Decent Book Store account password.',
+    `Open the secure link below within 30 minutes to choose a new password:`,
+    resetUrl,
+    '',
+    'If you did not request this reset, you can safely ignore this message.',
+  ].join('\n');
+  const html = wrapEditorialHtml(
+    'Password Reset Request',
+    `<p style="margin-top:0;">Hello ${escapeHtml(safeName)},</p>
+     <p>We received a request to reset the password for your Decent Book Store account. This link remains valid for 30 minutes and can only be used once.</p>
+     <p style="margin: 22px 0;">
+       <a href="${escapeHtml(resetUrl)}" style="display:inline-block;background:#1F4E46;color:#FFFFFF;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:600;">Reset Password</a>
+     </p>
+     <p style="font-size:12px;color:#787268;">Or copy this link into your browser:<br />${escapeHtml(resetUrl)}</p>`
+  );
+  return sendSmtpMessage(email, subject, text, html);
+}
+
+export async function sendWelcomeEmail(fullName: string, email: string): Promise<boolean> {
+  const subject = 'Welcome to Decent Book Store';
+  const text = `Hello ${fullName},\n\nWelcome to Decent Book Store. Your reader library is ready for saving books, organizing reading lists, and placing Cash on Delivery orders across Hyderabad and India.\n\nWarm regards,\nDecent Book Store`;
+  const html = wrapEditorialHtml(
+    'Welcome to Decent Book Store',
+    `<p style="margin-top:0;">Hello ${escapeHtml(fullName)},</p>
+     <p>Thank you for creating your account at Decent Book Store. You can now save editions to your personal library, arrange curated reading lists, and place Cash on Delivery orders seamlessly.</p>`
+  );
+  return sendSmtpMessage(email, subject, text, html);
+}
+
+export async function sendOrderStatusUpdateEmail(
+  order: { orderNumber: string; bookTitle: string; customerName: string; customerEmail: string; totalAmountInr: number },
+  status: string
+): Promise<boolean> {
+  const label = status.charAt(0).toUpperCase() + status.slice(1);
+  const subject = `Order ${order.orderNumber} is ${label} — Decent Book Store`;
+  const text = `Hello ${order.customerName},\n\nYour Cash on Delivery order ${order.orderNumber} for "${order.bookTitle}" (Rs. ${order.totalAmountInr}) has been updated to: ${label}.\n\nDecent Book Store · +91 8688251268`;
+  const html = wrapEditorialHtml(
+    `Order Update — ${order.orderNumber}`,
+    `<p style="margin-top:0;">Hello ${escapeHtml(order.customerName)},</p>
+     <p>Your Cash on Delivery order <strong>${escapeHtml(order.orderNumber)}</strong> for <strong>${escapeHtml(order.bookTitle)}</strong> (Rs. ${order.totalAmountInr}) is now <strong>${escapeHtml(label)}</strong>.</p>`
+  );
+  return sendSmtpMessage(order.customerEmail, subject, text, html);
+}
+
+export async function sendNewsletterConfirmationEmail(email: string): Promise<boolean> {
+  const subject = 'Subscribed to Reading Dispatches — Decent Book Store';
+  const text = `Thank you for subscribing to Decent Book Store editorial reading dispatches and seasonal catalog announcements.`;
+  const html = wrapEditorialHtml(
+    'Reading Dispatches Confirmed',
+    `<p style="margin-top:0;">Thank you for subscribing to Decent Book Store.</p>
+     <p>You will receive curated notes on new 10th TG SSC, CBSE, NCERT, NEET, and literary catalog editions.</p>`
+  );
+  return sendSmtpMessage(email, subject, text, html);
+}
+
+export async function sendContactInquiryAlertEmail(inquiry: {
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+}): Promise<boolean> {
+  const mailSubject = `Contact Inquiry: ${inquiry.subject}`;
+  const text = `From: ${inquiry.name} <${inquiry.email}>\nSubject: ${inquiry.subject}\n\n${inquiry.message}`;
+  const html = wrapEditorialHtml(
+    'New Store Contact Inquiry',
+    `<p style="margin-top:0;"><strong>From:</strong> ${escapeHtml(inquiry.name)} (${escapeHtml(inquiry.email)})</p>
+     <p><strong>Subject:</strong> ${escapeHtml(inquiry.subject)}</p>
+     <div style="background:#F8F6F1;border:1px solid #E2DDD3;border-radius:8px;padding:14px;white-space:pre-wrap;">${escapeHtml(inquiry.message)}</div>`
+  );
+  return sendSmtpMessage(PRIMARY_ADMIN_EMAIL, mailSubject, text, html);
+}

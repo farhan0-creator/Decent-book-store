@@ -2,17 +2,30 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
-import { db, PRIMARY_ADMIN_EMAIL, safeJsonParse, UPLOAD_DIR_PATH } from '../db.ts';
+import { createDatabaseBackup } from '../backup.ts';
+import { calculateOrderBreakdown, isValidOrderTransition } from '../commerce.ts';
+import { db, PRIMARY_ADMIN_EMAIL, runInTransaction, safeJsonParse, UPLOAD_DIR_PATH } from '../db.ts';
 import {
   type AuthenticatedRequest,
+  consumeAdminSseTicket,
+  extractAuthToken,
   getOAuthProviderStatus,
+  invalidateUserSessions,
+  isEmailAllowlistedAdmin,
+  issueAdminSseTicket,
   requireAdmin,
   verifyAuthToken,
-  isEmailAllowlistedAdmin,
 } from '../auth.ts';
 import { mapAuthorRow, mapBookRow, mapCategoryRow, mapCollectionRow, mapOrderRow } from '../mappers.ts';
-import { dispatchCodOrderEmails, formatOrderEmailText, isServerMailerConfigured, sendViaGmailApiToken } from '../mailer.ts';
+import {
+  dispatchCodOrderEmails,
+  formatOrderEmailText,
+  isServerMailerConfigured,
+  sendOrderStatusUpdateEmail,
+  sendViaGmailApiToken,
+} from '../mailer.ts';
 import { addSseClient, emitLiveActivity, getRecentLiveEvents } from '../realtime.ts';
+import { isSafeAssetUrl } from '../security.ts';
 
 export const adminRouter = Router();
 
@@ -32,34 +45,37 @@ const BOOK_SELECT = `
   JOIN categories c ON b.category_id = c.id
 `;
 
-// Real-time SSE stream supports query token or header/cookie auth
-adminRouter.get('/activity/stream', (req, res) => {
-  const tokenParam = String(req.query.token || '');
-  const authHeader = req.headers.authorization;
-  const cookieHeader = req.headers.cookie;
+// Issue short-lived single-use opaque ticket for SSE EventSource connection (no JWT in URL)
+adminRouter.post('/activity/ticket', requireAdmin, (req: AuthenticatedRequest, res) => {
+  const ticket = issueAdminSseTicket(req.authUser!.id);
+  res.json({ ticket, expiresInMs: 30000 });
+});
 
-  let rawToken = '';
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    rawToken = authHeader.slice(7).trim();
-  } else if (tokenParam) {
-    rawToken = tokenParam;
-  } else if (cookieHeader) {
-    for (const part of cookieHeader.split(';')) {
-      const trimmed = part.trim();
-      if (trimmed.startsWith('dbs_session=')) {
-        rawToken = decodeURIComponent(trimmed.slice('dbs_session='.length));
-        break;
-      }
+// Real-time SSE stream accepts only single-use ticket, Bearer header, or HttpOnly session cookie (never ?token=)
+adminRouter.get('/activity/stream', (req, res) => {
+  if (req.query.token) {
+    return res.status(400).json({ error: 'Query token authentication is disabled. Request a stream ticket instead.' });
+  }
+
+  let authorizedUserId: number | null = null;
+  const ticketParam = String(req.query.ticket || '').trim();
+  if (ticketParam) {
+    authorizedUserId = consumeAdminSseTicket(ticketParam);
+  } else {
+    const rawToken = extractAuthToken(req);
+    const payload = rawToken ? verifyAuthToken(rawToken) : null;
+    if (payload && payload.role === 'admin' && isEmailAllowlistedAdmin(payload.email)) {
+      authorizedUserId = payload.uid;
     }
   }
 
-  const payload = rawToken ? verifyAuthToken(rawToken) : null;
-  if (!payload || payload.role !== 'admin' || !isEmailAllowlistedAdmin(payload.email)) {
+  if (!authorizedUserId) {
     return res.status(403).json({ error: 'Administrator privileges required' });
   }
+
   const dbUser = db
     .prepare(`SELECT id, email, role, status FROM users WHERE id = ?`)
-    .get(payload.uid) as { id: number; email: string; role: string; status: string } | undefined;
+    .get(authorizedUserId) as { id: number; email: string; role: string; status: string } | undefined;
   if (!dbUser || dbUser.status !== 'active' || dbUser.role !== 'admin' || !isEmailAllowlistedAdmin(dbUser.email)) {
     return res.status(403).json({ error: 'Administrator privileges required' });
   }
@@ -102,7 +118,7 @@ adminRouter.get('/overview', (_req, res) => {
     const newRegistrations = (
       db.prepare(`SELECT COUNT(*) as c FROM users WHERE created_at >= datetime('now', '-7 days')`).get() as { c: number }
     ).c;
-    const totalVisitors = (db.prepare(`SELECT COUNT(*) as c FROM analytics_events WHERE event_type = 'page_view'`).get() as { c: number }).c;
+    const totalPageViews = (db.prepare(`SELECT COUNT(*) as c FROM analytics_events WHERE event_type = 'page_view'`).get() as { c: number }).c;
     const uniqueVisitors = (db.prepare(`SELECT COUNT(DISTINCT visitor_id) as c FROM analytics_events`).get() as { c: number }).c;
     const returningVisitors = (
       db.prepare(
@@ -116,17 +132,17 @@ adminRouter.get('/overview', (_req, res) => {
     const newsletterSubscribers = (
       db.prepare(`SELECT COUNT(*) as c FROM newsletter_subscribers WHERE status = 'subscribed'`).get() as { c: number }
     ).c;
-    const totalOrders = (db.prepare(`SELECT COUNT(*) as c FROM orders`).get() as { c: number }).c;
-    const pendingOrders = (
-      db.prepare(`SELECT COUNT(*) as c FROM orders WHERE status = 'pending'`).get() as { c: number }
-    ).c;
-    const codRevenueInr = (
-      db.prepare(`SELECT COALESCE(SUM(total_amount_inr), 0) as s FROM orders WHERE status != 'cancelled'`).get() as { s: number }
-    ).s;
+
+    const orderRows = db.prepare(`SELECT status, total_amount_inr FROM orders`).all() as Array<{
+      status: string;
+      total_amount_inr: number;
+    }>;
+    const orderMetrics = calculateOrderBreakdown(orderRows);
 
     res.json({
       totalRegisteredUsers,
-      totalVisitors,
+      totalPageViews,
+      totalVisitors: uniqueVisitors,
       uniqueVisitors,
       returningVisitors,
       activeUsers,
@@ -136,9 +152,7 @@ adminRouter.get('/overview', (_req, res) => {
       totalSavedBooks,
       totalCollections,
       newsletterSubscribers,
-      totalOrders,
-      pendingOrders,
-      codRevenueInr,
+      ...orderMetrics,
       commerceStatus: 'Cash on Delivery (COD) Active',
     });
   } catch (err) {
@@ -365,6 +379,9 @@ adminRouter.patch('/users/:id/status', (req: AuthenticatedRequest, res) => {
     }
 
     db.prepare(`UPDATE users SET status = ? WHERE id = ?`).run(status, targetId);
+    if (status === 'suspended') {
+      invalidateUserSessions(targetId);
+    }
     res.json({ ok: true });
   } catch (err) {
     console.error('Update user status error:', err);
@@ -456,8 +473,13 @@ adminRouter.post('/books', (req, res) => {
     const title = String(req.body?.title || '').trim();
     const authorId = Number(req.body?.authorId);
     const categoryId = Number(req.body?.categoryId);
-    if (title.length < 2 || !authorId || !categoryId) {
+    const coverUrl = String(req.body?.coverUrl || '/src/assets/images/cover_silent_cartography_1795701647868.jpg').trim();
+
+    if (title.length < 2 || !Number.isInteger(authorId) || !Number.isInteger(categoryId)) {
       return res.status(400).json({ error: 'Title, author, and category are required.' });
+    }
+    if (!isSafeAssetUrl(coverUrl, true)) {
+      return res.status(400).json({ error: 'Cover URL must be an http(s) link or local asset path.' });
     }
 
     const baseSlug = slugify(req.body?.slug || title) || `book-${Date.now()}`;
@@ -465,13 +487,16 @@ adminRouter.post('/books', (req, res) => {
     const slug = slugExists ? `${baseSlug}-${Date.now().toString(36)}` : baseSlug;
 
     const priceInr = Math.max(49, Math.floor(Number(req.body?.priceInr || 399)));
+    const stockCount = Math.max(0, Math.floor(Number(req.body?.stockCount ?? 25)));
+    const isInStock = req.body?.isInStock === false || stockCount <= 0 ? 0 : 1;
+
     const result = db
       .prepare(
         `INSERT INTO books (
           title, slug, author_id, category_id, description, overview, why_explore,
           cover_url, topics_json, themes_json, publication_info, publisher,
-          is_verified_pub, is_featured, is_trending, is_published, price_inr
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          is_verified_pub, is_featured, is_trending, is_published, price_inr, stock_count, is_in_stock
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         title,
@@ -481,7 +506,7 @@ adminRouter.post('/books', (req, res) => {
         String(req.body?.description || ''),
         String(req.body?.overview || ''),
         String(req.body?.whyExplore || ''),
-        String(req.body?.coverUrl || '/src/assets/images/cover_silent_cartography_1795701647868.jpg'),
+        coverUrl,
         JSON.stringify(Array.isArray(req.body?.topics) ? req.body.topics : []),
         JSON.stringify(Array.isArray(req.body?.themes) ? req.body.themes : []),
         String(req.body?.publicationInfo || ''),
@@ -490,7 +515,9 @@ adminRouter.post('/books', (req, res) => {
         req.body?.isFeatured ? 1 : 0,
         req.body?.isTrending ? 1 : 0,
         req.body?.isPublished === false ? 0 : 1,
-        priceInr
+        priceInr,
+        stockCount,
+        isInStock
       );
 
     const book = mapBookRow(
@@ -514,18 +541,38 @@ adminRouter.post('/books', (req, res) => {
 adminRouter.put('/books/:id', (req, res) => {
   try {
     const id = Number(req.params.id);
-    const existing = db.prepare(`SELECT id FROM books WHERE id = ?`).get(id);
+    const existing = db.prepare(`SELECT id, stock_count, is_in_stock FROM books WHERE id = ?`).get(id) as
+      | { id: number; stock_count: number; is_in_stock: number }
+      | undefined;
     if (!existing) return res.status(404).json({ error: 'Book not found.' });
 
     const title = String(req.body?.title || '').trim();
     if (title.length < 2) return res.status(400).json({ error: 'Title is required.' });
+    const coverUrl = String(req.body?.coverUrl || '').trim();
+    if (!isSafeAssetUrl(coverUrl, true)) {
+      return res.status(400).json({ error: 'Cover URL must be an http(s) link or local asset path.' });
+    }
 
     const priceInr = Math.max(49, Math.floor(Number(req.body?.priceInr || 399)));
+    const stockCount =
+      req.body?.stockCount !== undefined
+        ? Math.max(0, Math.floor(Number(req.body.stockCount)))
+        : Number(existing.stock_count ?? 25);
+    const isInStock =
+      req.body?.isInStock !== undefined
+        ? req.body.isInStock && stockCount > 0
+          ? 1
+          : 0
+        : stockCount > 0
+        ? 1
+        : 0;
+
     db.prepare(
       `UPDATE books SET
         title = ?, author_id = ?, category_id = ?, description = ?, overview = ?, why_explore = ?,
         cover_url = ?, topics_json = ?, themes_json = ?, publication_info = ?, publisher = ?,
-        is_verified_pub = ?, is_featured = ?, is_trending = ?, is_published = ?, price_inr = ?
+        is_verified_pub = ?, is_featured = ?, is_trending = ?, is_published = ?, price_inr = ?,
+        stock_count = ?, is_in_stock = ?
        WHERE id = ?`
     ).run(
       title,
@@ -534,7 +581,7 @@ adminRouter.put('/books/:id', (req, res) => {
       String(req.body?.description || ''),
       String(req.body?.overview || ''),
       String(req.body?.whyExplore || ''),
-      String(req.body?.coverUrl || ''),
+      coverUrl,
       JSON.stringify(Array.isArray(req.body?.topics) ? req.body.topics : []),
       JSON.stringify(Array.isArray(req.body?.themes) ? req.body.themes : []),
       String(req.body?.publicationInfo || ''),
@@ -544,6 +591,8 @@ adminRouter.put('/books/:id', (req, res) => {
       req.body?.isTrending ? 1 : 0,
       req.body?.isPublished === false ? 0 : 1,
       priceInr,
+      stockCount,
+      isInStock,
       id
     );
 
@@ -558,7 +607,16 @@ adminRouter.put('/books/:id', (req, res) => {
 adminRouter.delete('/books/:id', (req, res) => {
   try {
     const id = Number(req.params.id);
-    db.prepare(`DELETE FROM books WHERE id = ?`).run(id);
+    const orderRefs = (db.prepare(`SELECT COUNT(*) as c FROM orders WHERE book_id = ?`).get(id) as { c: number }).c;
+    if (orderRefs > 0) {
+      return res.status(409).json({
+        error: `Cannot delete this book because ${orderRefs} order record(s) reference it. Mark it unpublished/draft instead to preserve order history.`,
+      });
+    }
+    const result = db.prepare(`DELETE FROM books WHERE id = ?`).run(id);
+    if (result.changes === 0) {
+      return res.status(404).json({ error: 'Book not found.' });
+    }
     res.json({ ok: true });
   } catch (err) {
     console.error('Delete book error:', err);
@@ -571,6 +629,11 @@ adminRouter.post('/authors', (req, res) => {
   try {
     const name = String(req.body?.name || '').trim();
     if (name.length < 2) return res.status(400).json({ error: 'Author name is required.' });
+    const portraitUrl = String(req.body?.portraitUrl || '').trim();
+    if (!isSafeAssetUrl(portraitUrl, true)) {
+      return res.status(400).json({ error: 'Portrait URL must be an http(s) link or local asset path.' });
+    }
+
     const baseSlug = slugify(name) || `author-${Date.now()}`;
     const slugExists = db.prepare(`SELECT id FROM authors WHERE slug = ?`).get(baseSlug);
     const slug = slugExists ? `${baseSlug}-${Date.now().toString(36)}` : baseSlug;
@@ -584,7 +647,7 @@ adminRouter.post('/authors', (req, res) => {
         name,
         slug,
         String(req.body?.biography || ''),
-        String(req.body?.portraitUrl || ''),
+        portraitUrl,
         JSON.stringify(Array.isArray(req.body?.expertise) ? req.body.expertise : []),
         req.body?.verifiedBio ? 1 : 0
       );
@@ -602,13 +665,17 @@ adminRouter.put('/authors/:id', (req, res) => {
     const id = Number(req.params.id);
     const name = String(req.body?.name || '').trim();
     if (name.length < 2) return res.status(400).json({ error: 'Author name is required.' });
+    const portraitUrl = String(req.body?.portraitUrl || '').trim();
+    if (!isSafeAssetUrl(portraitUrl, true)) {
+      return res.status(400).json({ error: 'Portrait URL must be an http(s) link or local asset path.' });
+    }
 
     db.prepare(
       `UPDATE authors SET name = ?, biography = ?, portrait_url = ?, expertise_json = ?, verified_bio = ? WHERE id = ?`
     ).run(
       name,
       String(req.body?.biography || ''),
-      String(req.body?.portraitUrl || ''),
+      portraitUrl,
       JSON.stringify(Array.isArray(req.body?.expertise) ? req.body.expertise : []),
       req.body?.verifiedBio ? 1 : 0,
       id
@@ -642,6 +709,11 @@ adminRouter.post('/categories', (req, res) => {
   try {
     const name = String(req.body?.name || '').trim();
     if (name.length < 2) return res.status(400).json({ error: 'Category name is required.' });
+    const imageUrl = String(req.body?.imageUrl || '/src/assets/images/collection_curated_shelf_1795701651848.jpg').trim();
+    if (!isSafeAssetUrl(imageUrl, true)) {
+      return res.status(400).json({ error: 'Image URL must be an http(s) link or local asset path.' });
+    }
+
     const baseSlug = slugify(name) || `category-${Date.now()}`;
     const slugExists = db.prepare(`SELECT id FROM categories WHERE slug = ?`).get(baseSlug);
     const slug = slugExists ? `${baseSlug}-${Date.now().toString(36)}` : baseSlug;
@@ -652,7 +724,7 @@ adminRouter.post('/categories', (req, res) => {
         name,
         slug,
         String(req.body?.description || ''),
-        String(req.body?.imageUrl || '/src/assets/images/collection_curated_shelf_1795701651848.jpg'),
+        imageUrl,
         Number(req.body?.displayOrder || 0)
       );
 
@@ -671,11 +743,15 @@ adminRouter.put('/categories/:id', (req, res) => {
     const id = Number(req.params.id);
     const name = String(req.body?.name || '').trim();
     if (name.length < 2) return res.status(400).json({ error: 'Category name is required.' });
+    const imageUrl = String(req.body?.imageUrl || '').trim();
+    if (!isSafeAssetUrl(imageUrl, true)) {
+      return res.status(400).json({ error: 'Image URL must be an http(s) link or local asset path.' });
+    }
 
     db.prepare(`UPDATE categories SET name = ?, description = ?, image_url = ?, display_order = ? WHERE id = ?`).run(
       name,
       String(req.body?.description || ''),
-      String(req.body?.imageUrl || ''),
+      imageUrl,
       Number(req.body?.displayOrder || 0),
       id
     );
@@ -918,22 +994,62 @@ adminRouter.patch('/orders/:id/status', (req, res) => {
   try {
     const id = Number(req.params.id);
     const allowed = new Set(['pending', 'confirmed', 'dispatched', 'delivered', 'cancelled']);
-    const status = String(req.body?.status || '').toLowerCase();
-    if (!allowed.has(status)) {
+    const nextStatus = String(req.body?.status || '').toLowerCase();
+    if (!allowed.has(nextStatus)) {
       return res.status(400).json({ error: 'Invalid order status.' });
     }
-    const existing = db.prepare(`SELECT id, order_number FROM orders WHERE id = ?`).get(id) as
-      | { id: number; order_number: string }
+    const existing = db
+      .prepare(`SELECT id, order_number, book_id, book_title, quantity, status, customer_name, customer_email, total_amount_inr FROM orders WHERE id = ?`)
+      .get(id) as
+      | {
+          id: number;
+          order_number: string;
+          book_id: number;
+          book_title: string;
+          quantity: number;
+          status: string;
+          customer_name: string;
+          customer_email: string;
+          total_amount_inr: number;
+        }
       | undefined;
     if (!existing) return res.status(404).json({ error: 'Order not found.' });
 
-    db.prepare(`UPDATE orders SET status = ? WHERE id = ?`).run(status, id);
-    emitLiveActivity({
-      type: 'order',
-      title: `Order ${existing.order_number} updated`,
-      actor: 'Admin',
-      detail: `Status changed to ${status}`,
+    if (!isValidOrderTransition(existing.status, nextStatus)) {
+      return res.status(409).json({
+        error: `Cannot move a "${existing.status}" order back to "${nextStatus}".`,
+      });
+    }
+
+    runInTransaction(() => {
+      db.prepare(`UPDATE orders SET status = ? WHERE id = ?`).run(nextStatus, id);
+      if (nextStatus === 'cancelled' && existing.status !== 'cancelled') {
+        db.prepare(`UPDATE books SET stock_count = stock_count + ?, is_in_stock = 1 WHERE id = ?`).run(
+          existing.quantity,
+          existing.book_id
+        );
+      }
     });
+
+    if (existing.status !== nextStatus) {
+      emitLiveActivity({
+        type: 'order',
+        title: `Order ${existing.order_number} updated`,
+        actor: 'Admin',
+        detail: `Status changed to ${nextStatus}`,
+      });
+      void sendOrderStatusUpdateEmail(
+        {
+          orderNumber: existing.order_number,
+          bookTitle: existing.book_title,
+          customerName: existing.customer_name,
+          customerEmail: existing.customer_email,
+          totalAmountInr: existing.total_amount_inr,
+        },
+        nextStatus
+      );
+    }
+
     const order = mapOrderRow(db.prepare(`SELECT * FROM orders WHERE id = ?`).get(id));
     res.json({ order });
   } catch (err) {
@@ -1038,4 +1154,20 @@ adminRouter.delete('/settings/allowlist/:email', (req, res) => {
   db.prepare(`DELETE FROM admin_allowlist WHERE lower(email) = lower(?)`).run(email);
   db.prepare(`UPDATE users SET role = 'user' WHERE lower(email) = lower(?)`).run(email);
   res.json({ ok: true });
+});
+
+// Safe database backup trigger inside data/backups/
+adminRouter.post('/backup', (_req, res) => {
+  try {
+    const backup = createDatabaseBackup();
+    res.status(201).json({
+      ok: true,
+      fileName: backup.fileName,
+      bytes: backup.bytes,
+      createdAt: backup.createdAt,
+    });
+  } catch (err) {
+    console.error('Database backup error:', err);
+    res.status(500).json({ error: 'Unable to create database snapshot.' });
+  }
 });

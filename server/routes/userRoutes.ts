@@ -2,14 +2,20 @@ import { Router } from 'express';
 import { db } from '../db.ts';
 import {
   type AuthenticatedRequest,
+  clearSessionCookie,
   type DbUserRow,
   hashPassword,
+  invalidateUserSessions,
+  logAuthEvent,
   requireAuth,
   sanitizeUser,
+  setSessionCookie,
+  signAuthToken,
   verifyPassword,
 } from '../auth.ts';
 import { mapBookRow } from '../mappers.ts';
 import { emitLiveActivity } from '../realtime.ts';
+import { isValidPasswordInput } from '../security.ts';
 
 export const userRouter = Router();
 
@@ -31,7 +37,7 @@ userRouter.get('/me', (req: AuthenticatedRequest, res) => {
 userRouter.patch('/me', (req: AuthenticatedRequest, res) => {
   try {
     const userId = req.authUser!.id;
-    const fullName = String(req.body?.fullName || req.authUser!.fullName).trim();
+    const fullName = String(req.body?.fullName || req.authUser!.fullName).trim().slice(0, 120);
     const preferences = req.body?.preferences ?? req.authUser!.preferences;
 
     if (fullName.length < 2) {
@@ -58,8 +64,9 @@ userRouter.post('/me/change-password', (req: AuthenticatedRequest, res) => {
     const currentPassword = String(req.body?.currentPassword || '');
     const newPassword = String(req.body?.newPassword || '');
 
-    if (newPassword.length < 8) {
-      return res.status(400).json({ error: 'New password must be at least 8 characters.' });
+    const pwCheck = isValidPasswordInput(newPassword);
+    if (!pwCheck.valid) {
+      return res.status(400).json({ error: pwCheck.message });
     }
 
     const row = db.prepare(`SELECT * FROM users WHERE id = ?`).get(userId) as unknown as DbUserRow;
@@ -69,10 +76,34 @@ userRouter.post('/me/change-password', (req: AuthenticatedRequest, res) => {
 
     const newHash = hashPassword(newPassword);
     db.prepare(`UPDATE users SET password_hash = ? WHERE id = ?`).run(newHash, userId);
-    res.json({ ok: true, message: 'Password updated successfully.' });
+    const nextSv = invalidateUserSessions(userId);
+    const updatedUser = sanitizeUser(row);
+    const nextToken = signAuthToken({
+      uid: updatedUser.id,
+      email: updatedUser.email,
+      role: updatedUser.role,
+      sv: nextSv,
+    });
+    setSessionCookie(req, res, nextToken);
+    logAuthEvent(updatedUser.email, updatedUser.provider, 'password_change', 'success', userId, 'Password changed and sessions rotated');
+
+    res.json({ ok: true, token: nextToken, message: 'Password updated and other sessions signed out.' });
   } catch (err) {
     console.error('Change password error:', err);
     res.status(500).json({ error: 'Failed to update password.' });
+  }
+});
+
+userRouter.post('/me/logout-all', (req: AuthenticatedRequest, res) => {
+  try {
+    const userId = req.authUser!.id;
+    invalidateUserSessions(userId);
+    clearSessionCookie(req, res);
+    logAuthEvent(req.authUser!.email, req.authUser!.provider, 'logout', 'success', userId, 'All active sessions invalidated');
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Logout-all error:', err);
+    res.status(500).json({ error: 'Failed to sign out of all sessions.' });
   }
 });
 

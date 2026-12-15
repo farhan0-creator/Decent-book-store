@@ -42,6 +42,8 @@ export const AdminCatalogManager: React.FC<AdminCatalogManagerProps> = ({
   const [bookTrending, setBookTrending] = useState(false);
   const [bookPublished, setBookPublished] = useState(true);
   const [bookPriceInr, setBookPriceInr] = useState(399);
+  const [bookStockCount, setBookStockCount] = useState(25);
+  const [bookIsInStock, setBookIsInStock] = useState(true);
 
   // Author form state
   const [editingAuthorId, setEditingAuthorId] = useState<number | null>(null);
@@ -106,6 +108,8 @@ export const AdminCatalogManager: React.FC<AdminCatalogManagerProps> = ({
     setBookTrending(false);
     setBookPublished(true);
     setBookPriceInr(399);
+    setBookStockCount(25);
+    setBookIsInStock(true);
   };
 
   const handleSaveBook = async (e: React.FormEvent) => {
@@ -129,6 +133,8 @@ export const AdminCatalogManager: React.FC<AdminCatalogManagerProps> = ({
       isTrending: bookTrending,
       isPublished: bookPublished,
       priceInr: Number(bookPriceInr || 399),
+      stockCount: Math.max(0, Math.floor(Number(bookStockCount || 0))),
+      isInStock: bookIsInStock && Number(bookStockCount || 0) > 0,
     };
     try {
       if (editingBookId) {
@@ -163,12 +169,20 @@ export const AdminCatalogManager: React.FC<AdminCatalogManagerProps> = ({
     setBookTrending(b.isTrending);
     setBookPublished(b.isPublished);
     setBookPriceInr(b.priceInr || 399);
+    setBookStockCount(b.stockCount ?? 25);
+    setBookIsInStock(b.isInStock ?? true);
   };
 
   const handleDeleteBook = async (id: number) => {
-    await apiFetch(`/api/admin/books/${id}`, { method: 'DELETE' });
-    setStatusMsg('Book removed from catalog.');
-    await onRefresh();
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      await apiFetch(`/api/admin/books/${id}`, { method: 'DELETE' });
+      setStatusMsg('Book removed from catalog.');
+      await onRefresh();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Unable to delete book.');
+    }
   };
 
   if (section === 'books') {
@@ -334,17 +348,35 @@ export const AdminCatalogManager: React.FC<AdminCatalogManagerProps> = ({
             </div>
           </div>
 
-          <div className="max-w-xs">
-            <label htmlFor="adm-book-price" className="block text-xs font-medium text-[#4A463F] mb-1">COD Price (INR ₹)</label>
-            <input
-              id="adm-book-price"
-              type="number"
-              min={49}
-              step={1}
-              value={bookPriceInr}
-              onChange={(e) => setBookPriceInr(Number(e.target.value))}
-              className="w-full min-h-[40px] px-3 rounded-lg border border-[#E2DDD3] bg-[#F8F6F1] text-sm font-mono"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md">
+            <div>
+              <label htmlFor="adm-book-price" className="block text-xs font-medium text-[#4A463F] mb-1">COD Price (INR ₹)</label>
+              <input
+                id="adm-book-price"
+                type="number"
+                min={49}
+                step={1}
+                value={bookPriceInr}
+                onChange={(e) => setBookPriceInr(Number(e.target.value))}
+                className="w-full min-h-[40px] px-3 rounded-lg border border-[#E2DDD3] bg-[#F8F6F1] text-sm font-mono"
+              />
+            </div>
+            <div>
+              <label htmlFor="adm-book-stock" className="block text-xs font-medium text-[#4A463F] mb-1">Stock Count</label>
+              <input
+                id="adm-book-stock"
+                type="number"
+                min={0}
+                step={1}
+                value={bookStockCount}
+                onChange={(e) => {
+                  const val = Math.max(0, Number(e.target.value));
+                  setBookStockCount(val);
+                  setBookIsInStock(val > 0);
+                }}
+                className="w-full min-h-[40px] px-3 rounded-lg border border-[#E2DDD3] bg-[#F8F6F1] text-sm font-mono"
+              />
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-5 pt-2 text-xs font-medium text-[#4A463F]">
@@ -363,6 +395,10 @@ export const AdminCatalogManager: React.FC<AdminCatalogManagerProps> = ({
             <label className="inline-flex items-center gap-2 cursor-pointer">
               <input type="checkbox" checked={bookPublished} onChange={(e) => setBookPublished(e.target.checked)} />
               <span>Published / Visible</span>
+            </label>
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={bookIsInStock} onChange={(e) => setBookIsInStock(e.target.checked)} />
+              <span>In Stock</span>
             </label>
           </div>
 
@@ -395,6 +431,7 @@ export const AdminCatalogManager: React.FC<AdminCatalogManagerProps> = ({
                   <th className="py-2.5 pr-4 font-semibold">Author</th>
                   <th className="py-2.5 pr-4 font-semibold">Category</th>
                   <th className="py-2.5 pr-4 font-semibold text-right">COD Price</th>
+                  <th className="py-2.5 pr-4 font-semibold text-right">Stock</th>
                   <th className="py-2.5 pr-4 font-semibold text-right">Views</th>
                   <th className="py-2.5 pr-4 font-semibold">Visibility</th>
                   <th className="py-2.5 font-semibold text-right">Actions</th>
@@ -407,6 +444,11 @@ export const AdminCatalogManager: React.FC<AdminCatalogManagerProps> = ({
                     <td className="py-3 pr-4 text-[#4A463F]">{b.authorName}</td>
                     <td className="py-3 pr-4 text-[#4A463F]">{b.categoryName}</td>
                     <td className="py-3 pr-4 text-right font-mono tabular-nums text-[#1F4E46]">₹{b.priceInr || 399}</td>
+                    <td className="py-3 pr-4 text-right font-mono tabular-nums">
+                      <span className={b.isInStock === false || (b.stockCount ?? 25) <= 0 ? 'text-[#B91C1C] font-semibold' : 'text-[#4A463F]'}>
+                        {b.isInStock === false || (b.stockCount ?? 25) <= 0 ? '0 (Out)' : b.stockCount ?? 25}
+                      </span>
+                    </td>
                     <td className="py-3 pr-4 text-right font-mono tabular-nums">{b.viewCount}</td>
                     <td className="py-3 pr-4 text-[#4A463F]">
                       {b.isPublished ? 'Published' : 'Hidden'}
@@ -669,6 +711,24 @@ export const AdminCatalogManager: React.FC<AdminCatalogManagerProps> = ({
                     >
                       <Edit3 className="w-4 h-4" />
                     </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setErrorMsg('');
+                        setStatusMsg('');
+                        try {
+                          await apiFetch(`/api/admin/categories/${c.id}`, { method: 'DELETE' });
+                          setStatusMsg('Category deleted.');
+                          await onRefresh();
+                        } catch (err: any) {
+                          setErrorMsg(err.message || 'Unable to delete category.');
+                        }
+                      }}
+                      className="p-1.5 text-[#787268] hover:text-[#B91C1C]"
+                      aria-label={`Delete ${c.name}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -818,8 +878,15 @@ export const AdminCatalogManager: React.FC<AdminCatalogManagerProps> = ({
                   <button
                     type="button"
                     onClick={async () => {
-                      await apiFetch(`/api/admin/collections/${col.id}`, { method: 'DELETE' });
-                      await onRefresh();
+                      setErrorMsg('');
+                      setStatusMsg('');
+                      try {
+                        await apiFetch(`/api/admin/collections/${col.id}`, { method: 'DELETE' });
+                        setStatusMsg('Collection deleted.');
+                        await onRefresh();
+                      } catch (err: any) {
+                        setErrorMsg(err.message || 'Unable to delete collection.');
+                      }
                     }}
                     className="p-1.5 text-[#787268] hover:text-[#B91C1C]"
                     aria-label={`Delete ${col.name}`}

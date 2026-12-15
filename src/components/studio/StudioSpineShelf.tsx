@@ -235,6 +235,7 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
                         borderTop: `2px solid ${palette.bg}`,
                         borderBottom: `2px solid ${palette.bg}`,
                         backgroundColor: spec.paperEdgeColor,
+                        backfaceVisibility: 'visible',
                       }}
                     >
                       <span
@@ -242,6 +243,31 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
                         style={{ backgroundColor: spec.headbandColor }}
                       />
                     </div>
+
+                    {/* Solid Bottom Page Block (Flush z = -18px..+18px) */}
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-x-0 -bottom-[18px] h-[36px] paper-block-ribbed"
+                      style={{
+                        transformOrigin: 'center center',
+                        transform: 'rotateX(-90deg)',
+                        borderTop: `2px solid ${palette.bg}`,
+                        borderBottom: `2px solid ${palette.bg}`,
+                        backgroundColor: spec.paperEdgeColor,
+                        backfaceVisibility: 'visible',
+                      }}
+                    />
+
+                    {/* Solid Inner Paper Core Plane */}
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-[1px]"
+                      style={{
+                        transform: 'translateZ(0px)',
+                        backgroundColor: spec.paperEdgeColor,
+                        backfaceVisibility: 'visible',
+                      }}
+                    />
 
                     {/* Solid Left Cover Board (Flush z = -18px..+18px) */}
                     <div
@@ -252,6 +278,7 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
                         transform: 'rotateY(-90deg)',
                         backgroundColor: palette.bg,
                         filter: 'brightness(0.85)',
+                        backfaceVisibility: 'visible',
                       }}
                     />
 
@@ -264,6 +291,7 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
                         transform: 'rotateY(90deg)',
                         borderLeft: `2px solid ${palette.bg}`,
                         borderRight: `2px solid ${palette.bg}`,
+                        backfaceVisibility: 'visible',
                       }}
                     />
 
@@ -274,6 +302,7 @@ export const StudioSpineShelf: React.FC<StudioSpineShelfProps> = ({
                       style={{
                         transform: 'rotateY(180deg) translateZ(18px)',
                         backgroundColor: palette.bg,
+                        backfaceVisibility: 'visible',
                       }}
                     />
 

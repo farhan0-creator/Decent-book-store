@@ -190,6 +190,8 @@ export const DiscoverPage: React.FC = () => {
               <option value="newest">Recently Added</option>
               <option value="alphabetical">Alphabetical (A–Z)</option>
               <option value="popular">Most Explored</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
             </select>
 
             {(query || selectedCategory !== 'all' || selectedTopic !== 'all' || featuredOnly) && (

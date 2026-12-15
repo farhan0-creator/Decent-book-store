@@ -247,29 +247,56 @@ export const AdminAuthLogsPanel: React.FC = () => {
 export const AdminLiveActivityPanel: React.FC = () => {
   const [events, setEvents] = useState<any[]>([]);
   const [connected, setConnected] = useState(false);
+  const [streamError, setStreamError] = useState('');
 
   useEffect(() => {
-    const token = getMemoryToken() || '';
-    const url = token ? `/api/admin/activity/stream?token=${encodeURIComponent(token)}` : '/api/admin/activity/stream';
-    const es = new EventSource(url, { withCredentials: true });
+    let active = true;
+    let es: EventSource | null = null;
 
-    es.onopen = () => setConnected(true);
-    es.onmessage = (msg) => {
+    (async () => {
       try {
-        const data = JSON.parse(msg.data);
-        if (data.type === 'connected' && Array.isArray(data.recent)) {
-          setEvents(data.recent);
-          setConnected(true);
-        } else if (data.id) {
-          setEvents((prev) => [data, ...prev].slice(0, 50));
+        const { ticket } = await apiFetch<{ ticket: string }>('/api/admin/activity/ticket', {
+          method: 'POST',
+        });
+        if (!active) return;
+        es = new EventSource(`/api/admin/activity/stream?ticket=${encodeURIComponent(ticket)}`, {
+          withCredentials: true,
+        });
+        es.onopen = () => {
+          if (active) {
+            setConnected(true);
+            setStreamError('');
+          }
+        };
+        es.onmessage = (msg) => {
+          if (!active) return;
+          try {
+            const data = JSON.parse(msg.data);
+            if (data.type === 'connected' && Array.isArray(data.recent)) {
+              setEvents(data.recent);
+              setConnected(true);
+            } else if (data.id) {
+              setEvents((prev) => [data, ...prev].slice(0, 50));
+            }
+          } catch {
+            // Ignore parse errors
+          }
+        };
+        es.onerror = () => {
+          if (active) setConnected(false);
+        };
+      } catch (err: any) {
+        if (active) {
+          setConnected(false);
+          setStreamError(err?.message || 'Unable to authorize live stream.');
         }
-      } catch {
-        // Ignore parse errors
       }
-    };
-    es.onerror = () => setConnected(false);
+    })();
 
-    return () => es.close();
+    return () => {
+      active = false;
+      if (es) es.close();
+    };
   }, []);
 
   return (
@@ -280,7 +307,7 @@ export const AdminLiveActivityPanel: React.FC = () => {
           <h2 className="font-serif text-xl font-semibold text-[#1A1917]">Real-Time Activity Center</h2>
         </div>
         <span className="text-xs font-medium text-[#4A463F]">
-          {connected ? 'Live stream connected' : 'Connecting stream...'}
+          {streamError ? streamError : connected ? 'Live stream connected' : 'Connecting stream...'}
         </span>
       </div>
 

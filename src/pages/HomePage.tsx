@@ -47,6 +47,34 @@ export const HomePage: React.FC = () => {
       title: 'Decent Book Store — Discover Books Worth Knowing',
       description: 'Explore books across genres, discover remarkable authors, and build personal reading collections.',
       canonicalPath: '/',
+      schema: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BookStore',
+          name: 'Decent Book Store',
+          url: window.location.origin,
+          telephone: '+91-8688251268',
+          address: {
+            '@type': 'PostalAddress',
+            streetAddress: '17-2-893, Milad Rd, Phool Bagh, Parinda, Madannapet Colony',
+            addressLocality: 'Hyderabad',
+            addressRegion: 'Telangana',
+            postalCode: '500023',
+            addressCountry: 'IN',
+          },
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebSite',
+          name: 'Decent Book Store',
+          url: window.location.origin,
+          potentialAction: {
+            '@type': 'SearchAction',
+            target: `${window.location.origin}/discover?q={search_term_string}`,
+            'query-input': 'required name=search_term_string',
+          },
+        },
+      ],
     });
 
     let mounted = true;
